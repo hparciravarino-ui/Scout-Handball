@@ -106,6 +106,26 @@ export function calculateAutoScoreFromMatch(match: HandballMatch): { home: numbe
   }
 }
 
+export function sumPeriodScores(
+  periodScores: Record<1 | 2 | 3, { home: number; guest: number }> | {
+    1?: { home: number; guest: number };
+    2?: { home: number; guest: number };
+    3?: { home: number; guest: number };
+  },
+  periodsCount: 2 | 3 = 3
+): { home: number; guest: number } {
+  let home = 0;
+  let guest = 0;
+  for (let p = 1; p <= periodsCount; p++) {
+    const ps = periodScores[p as 1 | 2 | 3];
+    if (ps && typeof ps.home === 'number' && typeof ps.guest === 'number') {
+      home += Math.max(0, Math.floor(ps.home));
+      guest += Math.max(0, Math.floor(ps.guest));
+    }
+  }
+  return { home, guest };
+}
+
 export function calculateScoreFromMatch(match: HandballMatch): { home: number; guest: number } {
   if (
     match.manualScoreOverride &&
@@ -116,6 +136,10 @@ export function calculateScoreFromMatch(match: HandballMatch): { home: number; g
       home: Math.max(0, Math.floor(match.manualScoreOverride.home)),
       guest: Math.max(0, Math.floor(match.manualScoreOverride.guest)),
     };
+  }
+
+  if (match.manualPeriodScores && Object.keys(match.manualPeriodScores).length > 0) {
+    return sumPeriodScores(match.manualPeriodScores, 3);
   }
 
   const hasStats = match.stats && Object.keys(match.stats).length > 0;
@@ -255,7 +279,9 @@ export function calculateUnder14Points(
   const isU14 = isUnder14Category(categoryName, category);
   const numPeriods = getPeriodsCount(categoryName, category);
   const periodScores = calculatePeriodScores(match, category, categoryName);
-  const totalGoals = calculateScoreFromMatch(match);
+  const totalGoals = match.manualScoreOverride
+    ? calculateScoreFromMatch(match)
+    : sumPeriodScores(periodScores, numPeriods);
 
   const periodPoints: Record<1 | 2 | 3, { home: number; guest: number }> = {
     1: { home: 0, guest: 0 },

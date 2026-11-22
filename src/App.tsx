@@ -33,6 +33,9 @@ import {
   createEmptyPlayerStats,
   getMatchOfficials,
   calculateScoreFromMatch,
+  calculatePeriodScores,
+  getPeriodsCount,
+  sumPeriodScores,
   getOurSide,
   getOpponentSide,
   getOpponentTeamName,
@@ -55,7 +58,7 @@ import { AlertCircle, CheckCircle, Info } from 'lucide-react';
 import { useI18n } from './i18n';
 
 export default function App() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
 
   const [loadResult] = useState<StorageLoadResult>(() => loadAppDatabase());
   const [database, setDatabase] = useState<AppDatabase>(loadResult.data);
@@ -173,7 +176,7 @@ export default function App() {
             createEmptyPlayerStats(
               playerId,
               player?.role || 'GIOCATORE',
-              player?.name || 'Atleta',
+              player?.name || t.archive.colAthlete,
               player?.number || 0
             )
           : null;
@@ -582,6 +585,46 @@ export default function App() {
     [updateDatabase]
   );
 
+  const handleResetPeriodScore = useCallback(
+    (matchId: string, period: 1 | 2 | 3) => {
+      updateDatabase((prev) => {
+        const matchIndex = prev.matches.findIndex((m) => m.id === matchId);
+        if (matchIndex === -1) return prev;
+
+        const targetMatch = prev.matches[matchIndex];
+        const category = prev.categories.find((c) => c.id === targetMatch.categoryId);
+        const numPeriods = getPeriodsCount(category?.name, category);
+        const currentPeriods = calculatePeriodScores(targetMatch, category, category?.name);
+
+        const nextManualPeriods: NonNullable<HandballMatch['manualPeriodScores']> = {
+          1: { ...currentPeriods[1] },
+          2: { ...currentPeriods[2] },
+          ...(numPeriods === 3 ? { 3: { ...currentPeriods[3] } } : {}),
+        };
+        nextManualPeriods[period] = { home: 0, guest: 0 };
+
+        const summed = sumPeriodScores(nextManualPeriods, numPeriods);
+        const updatedMatch: HandballMatch = {
+          ...targetMatch,
+          manualPeriodScores: nextManualPeriods,
+          ...(targetMatch.manualScoreOverride
+            ? { manualScoreOverride: { home: summed.home, guest: summed.guest } }
+            : {}),
+          scoreHome: summed.home,
+          scoreGuest: summed.guest,
+          updatedAt: Date.now(),
+        };
+
+        const nextMatches = [...prev.matches];
+        nextMatches[matchIndex] = updatedMatch;
+        return { ...prev, matches: nextMatches };
+      });
+
+      showToast('info', `${t.scout.periodResetToast} (${period}°T)`);
+    },
+    [showToast, t.scout.periodResetToast, updateDatabase]
+  );
+
   // ==========================================
   // GESTIONE ATLETI (ROSA) & SANITIZZAZIONE
   // ==========================================
@@ -646,13 +689,6 @@ export default function App() {
     }));
 
     showToast('info', t.roster.athleteRemovedToast);
-  };
-
-  const handleTogglePlayerStatus = (playerId: string) => {
-    updateDatabase((prev) => ({
-      ...prev,
-      players: prev.players.map((p) => (p.id === playerId ? { ...p, active: !p.active } : p)),
-    }));
   };
 
   // ==========================================
@@ -1068,7 +1104,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#808080] text-neutral-900 select-none">
+    <div className="min-h-screen min-h-dvh flex flex-col bg-[#808080] text-neutral-900 select-none">
       {/* Header unificato con Barra Navy e Tricolore */}
       <Header
         title={t.common.appName}
@@ -1085,15 +1121,15 @@ export default function App() {
       {/* Banner persistente di errore salvataggio (spazio esaurito) - NON chiudibile */}
       {saveStatus === 'error' && (
         <div className="max-w-2xl mx-auto w-full px-3 pt-2">
-          <div className="p-3 rounded-xl border-2 border-red-700 bg-red-600 text-white flex items-center justify-between text-xs font-black shadow-lg">
-            <div className="flex items-center gap-2">
+          <div className="p-3 rounded-xl border-2 border-red-700 bg-red-600 text-white flex items-center justify-between gap-2 text-xs font-black shadow-lg">
+            <div className="flex items-center gap-2 min-w-0">
               <AlertCircle className="w-5 h-5 flex-shrink-0 text-white" />
-              <span>{t.backup.saveStorageErrorBanner}</span>
+              <span className="min-w-0 break-words">{t.backup.saveStorageErrorBanner}</span>
             </div>
             <button
               type="button"
               onClick={() => setCurrentTab('backup')}
-              className="px-3 py-1 bg-white text-red-700 rounded-lg font-black text-xs hover:bg-neutral-100 transition-colors shadow-sm ml-2 cursor-pointer flex-shrink-0"
+              className="min-h-[44px] px-3 py-1 bg-white text-red-700 rounded-lg font-black text-xs hover:bg-neutral-100 transition-colors shadow-sm ml-2 cursor-pointer flex-shrink-0"
             >
               {t.backup.goToBackupBtn}
             </button>
@@ -1104,15 +1140,16 @@ export default function App() {
       {/* Avviso informativo per recupero da file corrotto */}
       {loadResult.recoveredFromCorrupt && !corruptionAlertDismissed && (
         <div className="max-w-2xl mx-auto w-full px-3 pt-2">
-          <div className="p-3 rounded-xl border-2 border-amber-600 bg-amber-500 text-neutral-950 flex items-center justify-between text-xs font-black shadow-md">
-            <div className="flex items-center gap-2">
+          <div className="p-3 rounded-xl border-2 border-amber-600 bg-amber-500 text-neutral-950 flex items-center justify-between gap-2 text-xs font-black shadow-md">
+            <div className="flex items-center gap-2 min-w-0">
               <Info className="w-5 h-5 flex-shrink-0 text-neutral-950" />
-              <span>{t.backup.corruptDbBanner}</span>
+              <span className="min-w-0 break-words">{t.backup.corruptDbBanner}</span>
             </div>
             <button
               type="button"
               onClick={() => setCorruptionAlertDismissed(true)}
-              className="text-xs font-black opacity-80 hover:opacity-100 ml-2 px-1 cursor-pointer"
+              aria-label={t.common.close}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-xs font-black opacity-80 hover:opacity-100 cursor-pointer flex-shrink-0"
             >
               ✕
             </button>
@@ -1124,7 +1161,7 @@ export default function App() {
       {systemNotification && (
         <div className="max-w-2xl mx-auto w-full px-3 pt-2">
           <div
-            className={`p-2.5 rounded-xl border flex items-center justify-between text-xs font-black shadow-md ${
+            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs font-black shadow-md ${
               systemNotification.type === 'success'
                 ? 'bg-emerald-600 text-white border-emerald-700'
                 : systemNotification.type === 'warning'
@@ -1132,7 +1169,7 @@ export default function App() {
                 : 'bg-[#00008B] text-white border-blue-900'
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               {systemNotification.type === 'success' ? (
                 <CheckCircle className="w-4 h-4 flex-shrink-0" />
               ) : systemNotification.type === 'warning' ? (
@@ -1140,12 +1177,13 @@ export default function App() {
               ) : (
                 <Info className="w-4 h-4 flex-shrink-0" />
               )}
-              <span>{systemNotification.text}</span>
+              <span className="min-w-0 break-words">{systemNotification.text}</span>
             </div>
             <button
               type="button"
               onClick={() => setSystemNotification(null)}
-              className="text-xs font-black opacity-80 hover:opacity-100 ml-2 px-1 cursor-pointer"
+              aria-label={t.common.close}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-xs font-black opacity-80 hover:opacity-100 cursor-pointer flex-shrink-0"
             >
               ✕
             </button>
@@ -1165,6 +1203,7 @@ export default function App() {
             onRecordAction={handleRecordAction}
             onUndoLastAction={handleUndoLastAction}
             onSetCurrentPeriod={handleSetCurrentPeriod}
+            onResetPeriodScore={handleResetPeriodScore}
             onToggleMatchMode={handleToggleMatchMode}
             onUpdateMatchConvocated={handleUpdateMatchConvocated}
             onUpdateMatchReport={handleUpdateMatchReport}

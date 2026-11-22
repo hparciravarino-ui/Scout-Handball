@@ -20,6 +20,7 @@ import {
   createEmptyPlayerStats,
   getMatchOfficials,
   getPeriodsCount,
+  sumPeriodScores,
 } from '../utils/stats';
 import { Button3D } from './Button3D';
 import {
@@ -248,12 +249,38 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
 
   if (!isOpen || !match) return null;
 
-  const effectiveScoreHome = useManualScore ? manualScoreHome : autoScoreFromDraft.home;
-  const effectiveScoreGuest = useManualScore ? manualScoreGuest : autoScoreFromDraft.guest;
+  const periodsSum = sumPeriodScores(periodScoresBuffer, numPeriods);
+  const effectiveScoreHome = useManualScore
+    ? manualScoreHome
+    : useManualPeriods
+    ? periodsSum.home
+    : autoScoreFromDraft.home;
+  const effectiveScoreGuest = useManualScore
+    ? manualScoreGuest
+    : useManualPeriods
+    ? periodsSum.guest
+    : autoScoreFromDraft.guest;
 
   const handleSyncScoreFromStats = () => {
     setManualScoreHome(autoScoreFromDraft.home);
     setManualScoreGuest(autoScoreFromDraft.guest);
+  };
+
+  const handleResetSinglePeriod = (period: 1 | 2 | 3) => {
+    setUseManualPeriods(true);
+    setPeriodScoresBuffer((prev) => ({
+      ...prev,
+      [period]: { home: 0, guest: 0 },
+    }));
+  };
+
+  const handleResetAllPeriods = () => {
+    setUseManualPeriods(true);
+    setPeriodScoresBuffer({
+      1: { home: 0, guest: 0 },
+      2: { home: 0, guest: 0 },
+      3: { home: 0, guest: 0 },
+    });
   };
 
   const handleApplyPeriodsSumToScore = () => {
@@ -430,9 +457,9 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
       aria-labelledby="manual-report-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
     >
-      <div className="w-full max-w-2xl bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[93vh]">
+      <div className="w-full max-w-2xl bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[93dvh]">
         {/* Header Navy */}
-        <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
+        <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between flex-shrink-0 gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Edit className="w-5 h-5 text-amber-300 flex-shrink-0" />
             <h3
@@ -446,17 +473,17 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer flex-shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Sub-bar Club */}
-        <div className="bg-[#000066] text-white px-4 py-1.5 flex items-center justify-between border-t border-blue-900 text-xs flex-shrink-0">
-          <div className="flex items-center gap-2 truncate">
+        <div className="bg-[#000066] text-white px-4 py-1.5 flex items-center justify-between gap-2 border-t border-blue-900 text-xs flex-shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {clubInfo?.logoUrl ? (
-              <img src={clubInfo.logoUrl} alt="Logo" className="w-4 h-4 rounded-full object-cover bg-white" />
+              <img src={clubInfo.logoUrl} alt="Logo" className="w-4 h-4 rounded-full object-cover bg-white flex-shrink-0" />
             ) : (
               <Building2 className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
             )}
@@ -464,7 +491,7 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
               {homeTeam || match.homeTeam} vs {guestTeam || match.guestTeam}
             </span>
           </div>
-          <span className="bg-amber-400 text-neutral-950 font-black text-[10px] px-2 py-0.5 rounded-full flex-shrink-0">
+          <span className="bg-amber-400 text-neutral-950 font-black text-[10px] px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
             {effectiveScoreHome} - {effectiveScoreGuest}
           </span>
         </div>
@@ -477,42 +504,42 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
         </div>
 
         {/* Barre Tab di Navigazione Interna */}
-        <div className="bg-neutral-200 px-3 py-2 border-b border-neutral-300 flex gap-1.5 overflow-x-auto flex-shrink-0">
+        <div className="bg-neutral-200 px-2 sm:px-3 py-2 border-b border-neutral-300 grid grid-cols-3 gap-1.5 flex-shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('SCORE')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+            className={`min-w-0 min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer transition-all text-center leading-tight ${
               activeTab === 'SCORE'
                 ? 'bg-[#00008B] text-white shadow-sm'
                 : 'bg-white text-neutral-700 hover:text-neutral-950 border border-neutral-300'
             }`}
           >
-            <Trophy className="w-3.5 h-3.5" />
-            <span>{t.manualReport.tabScore}</span>
+            <Trophy className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="whitespace-normal break-words">{t.manualReport.tabScore}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('REPORT')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+            className={`min-w-0 min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer transition-all text-center leading-tight ${
               activeTab === 'REPORT'
                 ? 'bg-[#00008B] text-white shadow-sm'
                 : 'bg-white text-neutral-700 hover:text-neutral-950 border border-neutral-300'
             }`}
           >
-            <FileText className="w-3.5 h-3.5" />
-            <span>{t.manualReport.tabReportData}</span>
+            <FileText className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="whitespace-normal break-words">{t.manualReport.tabReportData}</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('STATS')}
-            className={`px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap ${
+            className={`min-w-0 min-h-[44px] px-1.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer transition-all text-center leading-tight ${
               activeTab === 'STATS'
                 ? 'bg-[#00008B] text-white shadow-sm'
                 : 'bg-white text-neutral-700 hover:text-neutral-950 border border-neutral-300'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
-            <span>{t.manualReport.tabStats}</span>
+            <Users className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="whitespace-normal break-words">{t.manualReport.tabStats}</span>
           </button>
         </div>
 
@@ -571,23 +598,23 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
 
                 {!useManualScore ? (
                   <div className="bg-neutral-50 rounded-xl p-3 border border-neutral-200 text-center space-y-1">
-                    <div className="flex items-center justify-center gap-4">
-                      <div className="text-right flex-1 min-w-0">
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+                      <div className="text-right min-w-0">
                         <span className="text-[10px] font-black uppercase text-neutral-500 block">
                           {t.common.home}
                         </span>
-                        <span className="font-black text-sm text-neutral-900 truncate block">
+                        <span className="font-black text-xs sm:text-sm text-neutral-900 line-clamp-2 break-words">
                           {homeTeam || match.homeTeam}
                         </span>
                       </div>
-                      <div className="bg-[#00008B] text-white font-black text-2xl px-4 py-1.5 rounded-xl shadow-inner">
+                      <div className="bg-[#00008B] text-white font-black text-xl sm:text-2xl px-3 sm:px-4 py-1.5 rounded-xl shadow-inner whitespace-nowrap shrink-0">
                         {autoScoreFromDraft.home} - {autoScoreFromDraft.guest}
                       </div>
-                      <div className="text-left flex-1 min-w-0">
+                      <div className="text-left min-w-0">
                         <span className="text-[10px] font-black uppercase text-neutral-500 block">
                           {t.common.guest}
                         </span>
-                        <span className="font-black text-sm text-neutral-900 truncate block">
+                        <span className="font-black text-xs sm:text-sm text-neutral-900 line-clamp-2 break-words">
                           {guestTeam || match.guestTeam}
                         </span>
                       </div>
@@ -650,15 +677,26 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
                     </span>
                   </label>
 
-                  {useManualPeriods && (
-                    <button
-                      type="button"
-                      onClick={handleApplyPeriodsSumToScore}
-                      className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black cursor-pointer"
-                    >
-                      {t.manualReport.applyPeriodsSumBtn}
-                    </button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {u14Preview?.isUnder14 && (
+                      <button
+                        type="button"
+                        onClick={handleResetAllPeriods}
+                        className="px-2.5 py-1 rounded-lg bg-red-100 hover:bg-red-200 border border-red-300 text-red-900 text-[11px] font-black cursor-pointer"
+                      >
+                        {t.manualReport.resetAllPeriodsBtn}
+                      </button>
+                    )}
+                    {useManualPeriods && (
+                      <button
+                        type="button"
+                        onClick={handleApplyPeriodsSumToScore}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black cursor-pointer"
+                      >
+                        {t.manualReport.applyPeriodsSumBtn}
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {!useManualPeriods ? (
@@ -672,9 +710,18 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
                         key={p}
                         className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                       >
-                        <span className="text-xs font-black uppercase text-[#00008B] min-w-[85px]">
-                          {p}° {t.manualReport.periodRowLabel}
-                        </span>
+                        <div className="flex items-center justify-between sm:justify-start gap-2 min-w-[140px]">
+                          <span className="text-xs font-black uppercase text-[#00008B]">
+                            {p}° {t.manualReport.periodRowLabel}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleResetSinglePeriod(p)}
+                            className="px-2 py-0.5 rounded-md bg-neutral-200 hover:bg-red-100 hover:text-red-900 text-[10px] font-black text-neutral-700 cursor-pointer transition-colors"
+                          >
+                            {t.manualReport.resetPeriodBtn}
+                          </button>
+                        </div>
                         <div className="grid grid-cols-2 gap-2 flex-1">
                           <StepperRow
                             label={t.common.home}
@@ -692,15 +739,34 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
                   </div>
                 )}
 
+                {/* Slot Dedicato: Somma Totale Gol (1°T + 2°T + 3°T) */}
+                {(u14Preview?.isUnder14 || useManualPeriods) && (
+                  <div className="p-2.5 rounded-xl bg-blue-50 border-2 border-[#00008B]/40 flex items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[11px] font-black uppercase text-[#00008B] block">
+                        {t.manualReport.totalGoalsSumSlotTitle} ({numPeriods === 3 ? '1°T + 2°T + 3°T' : '1°T + 2°T'})
+                      </span>
+                      <span className="text-[10px] font-semibold text-neutral-600 block truncate">
+                        {homeTeam || match.homeTeam} vs {guestTeam || match.guestTeam}
+                      </span>
+                    </div>
+                    <span className="bg-emerald-700 text-white font-black text-base px-3 py-1 rounded-lg shadow-sm whitespace-nowrap shrink-0">
+                      {useManualPeriods ? periodsSum.home : u14Preview?.totalGoals.home ?? effectiveScoreHome}
+                      {' - '}
+                      {useManualPeriods ? periodsSum.guest : u14Preview?.totalGoals.guest ?? effectiveScoreGuest}
+                    </span>
+                  </div>
+                )}
+
                 {/* Anteprima Calcolo Punti Under 14 in tempo reale */}
                 {u14Preview?.isUnder14 && (
                   <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-black text-[#00008B] flex items-center gap-1.5 uppercase text-[11px]">
-                        <Award className="w-4 h-4 text-amber-600" />
-                        <span>{t.manualReport.u14PreviewTitle}:</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black text-[#00008B] flex items-center gap-1.5 uppercase text-[11px] min-w-0">
+                        <Award className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                        <span className="truncate">{t.manualReport.u14PreviewTitle}:</span>
                       </span>
-                      <span className="bg-[#00008B] text-white px-2.5 py-0.5 rounded-lg font-black text-xs">
+                      <span className="bg-[#00008B] text-white px-2.5 py-0.5 rounded-lg font-black text-xs whitespace-nowrap shrink-0">
                         {u14Preview.totalMatchPoints.home} - {u14Preview.totalMatchPoints.guest}
                       </span>
                     </div>
@@ -928,7 +994,7 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
                   onChange={(e) => setSelectedEditPlayerId(e.target.value)}
                   className="w-full h-11 px-3 bg-white border-2 border-neutral-300 rounded-xl font-bold text-neutral-900 text-sm focus:border-[#00008B] focus:outline-none"
                 >
-                  <optgroup label={t.roster.categoryRosterTitle || 'Atleti in Rosa'}>
+                  <optgroup label={t.roster.categoryRosterTitle}>
                     {Object.values(editingStatsBuffer)
                       .filter((st) => {
                         const q = manualEditSearch.trim().toLowerCase();
@@ -948,7 +1014,7 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
                         </option>
                       ))}
                   </optgroup>
-                  <optgroup label={t.roster.officialsCardTitle || 'Dirigenti Panchina'}>
+                  <optgroup label={t.roster.officialsCardTitle}>
                     {(['A', 'B', 'C', 'D'] as OfficialLetter[]).map((offLetter) => (
                       <option key={`OFFICIAL_${offLetter}`} value={`OFFICIAL_${offLetter}`}>
                         Dirigente {offLetter}: {editingOfficialsBuffer[offLetter]?.name || `Dirigente ${offLetter}`}
@@ -1130,14 +1196,17 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
         </div>
 
         {/* Footer Azioni */}
-        <div className="p-3 bg-neutral-200 border-t border-neutral-300 flex flex-wrap items-center justify-end gap-2 flex-shrink-0">
+        <div
+          className="sticky bottom-0 z-10 px-3 pt-2 bg-neutral-200 border-t border-neutral-300 grid grid-cols-2 sm:flex sm:flex-row sm:items-center sm:justify-end gap-1.5 sm:gap-2 flex-shrink-0"
+          style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}
+        >
           <Button3D
             variant="secondary"
             text={t.archive.discardChanges}
             onClick={onClose}
             fullWidth={false}
-            minHeight={42}
-            className="w-auto px-4"
+            minHeight={44}
+            className={`${onSaveAndDownloadPdf ? 'w-full' : 'col-span-2 w-full'} sm:col-span-1 sm:w-auto sm:order-1 px-3 sm:px-4`}
           />
           {onSaveAndDownloadPdf && (
             <Button3D
@@ -1146,8 +1215,8 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
               icon={<Download className="w-4 h-4" />}
               onClick={handleSaveAndPdf}
               fullWidth={false}
-              minHeight={42}
-              className="w-auto px-4"
+              minHeight={44}
+              className="w-full sm:w-auto sm:order-2 px-3 sm:px-4"
             />
           )}
           <Button3D
@@ -1155,8 +1224,8 @@ export const ManualReportEditModal: React.FC<ManualReportEditModalProps> = ({
             text={t.manualReport.saveReportBtn}
             onClick={handleSaveOnly}
             fullWidth={false}
-            minHeight={42}
-            className="w-auto px-5"
+            minHeight={44}
+            className="col-span-2 w-full sm:w-auto sm:order-3 px-5"
           />
         </div>
       </div>

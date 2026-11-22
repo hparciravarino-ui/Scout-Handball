@@ -43,7 +43,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({
       aria-labelledby="privacy-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-xl bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-xl bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Header Modale */}
         <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -61,7 +61,7 @@ export const PrivacySecurityModal: React.FC<PrivacySecurityModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

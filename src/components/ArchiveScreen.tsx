@@ -48,8 +48,6 @@ import {
   CheckCircle,
   Eye,
   FileDown,
-  Shield,
-  User,
   ArrowLeftRight,
   Clock,
   Award,
@@ -118,7 +116,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
 
   // Form nuova partita (Casa / Trasferta)
   const [matchMode, setMatchMode] = useState<'CASA' | 'TRASFERTA'>('CASA');
-  const [newHomeTeam, setNewHomeTeam] = useState(clubInfo?.name || 'Squadra Locale');
+  const [newHomeTeam, setNewHomeTeam] = useState(clubInfo?.name || t.archive.defaultLocalTeam);
   const [newGuestTeam, setNewGuestTeam] = useState('');
   const [newCategoryId, setNewCategoryId] = useState(categories[0]?.id || '');
   const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
@@ -210,7 +208,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
       setTimeout(() => setPdfSuccessMessage(null), 4500);
     } catch (err: unknown) {
       console.error('Errore durante la generazione del PDF:', err);
-      setPdfErrorMessage(t.backup.pdfExportError || 'Errore durante la generazione del referto PDF.');
+      setPdfErrorMessage(t.backup.pdfExportError);
       setTimeout(() => setPdfErrorMessage(null), 4500);
     }
   };
@@ -218,7 +216,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
   const handleOpenNewMatch = () => {
     const defaultCatId = categories[0]?.id || '';
     setMatchMode('CASA');
-    setNewHomeTeam(clubInfo?.name || 'Squadra Locale');
+    setNewHomeTeam(clubInfo?.name || t.archive.defaultLocalTeam);
     setNewGuestTeam('');
     setNewCategoryId(defaultCatId);
     setNewDate(new Date().toISOString().split('T')[0]);
@@ -345,8 +343,8 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="w-32">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          <div className="flex-1 sm:flex-none sm:w-32 min-w-0">
             <Button3D
               variant="secondary"
               text={t.schedule.calendarBtn}
@@ -355,7 +353,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
               onClick={() => setIsScheduleModalOpen(true)}
             />
           </div>
-          <div className="w-36">
+          <div className="flex-1 sm:flex-none sm:w-36 min-w-0">
             <Button3D
               variant="primary"
               text={t.archive.newMatchBtn}
@@ -450,7 +448,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                     type="button"
                     onClick={() => setMatchSearch('')}
                     aria-label={t.common.close}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-neutral-400 hover:text-neutral-700 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -460,7 +458,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAdvancedFiltersOpen((prev) => !prev)}
-                className={`h-10 px-3 rounded-xl border-2 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all flex-shrink-0 ${
+                className={`min-h-[44px] min-w-[44px] px-3 rounded-xl border-2 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all flex-shrink-0 ${
                   isAdvancedFiltersOpen || activeAdvancedFilterCount > 0
                     ? 'bg-[#00008B] text-white border-blue-900 shadow-sm'
                     : 'bg-white text-neutral-800 border-neutral-300 hover:border-blue-400'
@@ -579,7 +577,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
               </div>
             )}
 
-            {hasAnyMatchFilter && (
+            {hasAnyMatchFilter && filteredMatches.length > 0 && (
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -644,13 +642,13 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                     `}
                   >
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-bold opacity-80 mb-1">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold opacity-80 mb-1 flex-wrap">
                         <span>{catName}</span>
                         <span className="flex items-center gap-1.5">
                           <span className="text-[10px] opacity-90">
                             {convCount} {t.convocati.convocatedBadge}
                           </span>
-                          <span>• {m.date}</span>
+                          <span className="whitespace-nowrap">• {m.date}</span>
                         </span>
                       </div>
 
@@ -658,10 +656,10 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                         {m.homeTeam} vs {m.guestTeam}
                       </div>
 
-                      <div className="mt-2 pt-1 border-t border-neutral-200/40 flex items-center justify-between">
+                      <div className="mt-2 pt-1 border-t border-neutral-200/40 flex items-center justify-between gap-1.5 flex-wrap">
                         <div className="flex items-center gap-1.5">
                           <span
-                            className={`text-base font-black px-2 py-0.5 rounded-lg ${
+                            className={`text-base font-black px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 ${
                               isSelected ? 'bg-white text-[#00008B]' : 'bg-blue-100 text-[#00008B]'
                             }`}
                           >
@@ -698,7 +696,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                               e.stopPropagation();
                               handleDownloadPdf(m);
                             }}
-                            className={`px-2 py-1 rounded-lg transition-all flex items-center gap-1 text-[11px] font-bold cursor-pointer ${
+                            className={`min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center justify-center gap-1 text-[11px] font-bold cursor-pointer ${
                               isSelected
                                 ? 'bg-amber-400 text-neutral-950 hover:bg-amber-300 shadow'
                                 : 'bg-neutral-100 hover:bg-neutral-200 text-[#00008B] border border-neutral-300'
@@ -717,13 +715,13 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                         const pScores = calculatePeriodScores(m, mCat, mCat?.name);
                         const u14 = calculateUnder14Points(m, mCat, mCat?.name);
                         return (
-                          <div className={`mt-1.5 pt-1 border-t text-[10px] font-bold flex items-center justify-between opacity-90 ${isSelected ? 'border-blue-800 text-blue-100' : 'border-neutral-200 text-neutral-600'}`}>
-                            <span>
+                          <div className={`mt-1.5 pt-1 border-t text-[10px] font-bold flex items-center justify-between gap-2 opacity-90 ${isSelected ? 'border-blue-800 text-blue-100' : 'border-neutral-200 text-neutral-600'}`}>
+                            <span className="min-w-0">
                               1°T: {pScores[1].home}-{pScores[1].guest} | 2°T: {pScores[2].home}-{pScores[2].guest}
                               {pCount === 3 ? ` | 3°T: ${pScores[3].home}-${pScores[3].guest}` : ''}
                             </span>
                             {u14.isUnder14 && (
-                              <span className="bg-amber-400 text-neutral-950 font-black px-1.5 py-0.2 rounded text-[9px]">
+                              <span className="bg-amber-400 text-neutral-950 font-black px-1.5 py-0.5 rounded text-[9px] whitespace-nowrap shrink-0">
                                 U14: {u14.totalMatchPoints.home}-{u14.totalMatchPoints.guest}
                               </span>
                             )}
@@ -741,8 +739,8 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
           {currentMatch && (
             <div className="bg-[#F2F2F2] rounded-2xl p-4 border-2 border-neutral-300 shadow-md space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-neutral-300">
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-xs font-black uppercase px-2 py-0.5 bg-[#00008B] text-white rounded">
                       {categories.find((c) => c.id === currentMatch.categoryId)?.name || ''}
                     </span>
@@ -759,7 +757,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => onToggleMatchMode(currentMatch.id)}
-                        className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-neutral-950 border border-amber-500 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-neutral-950 border border-amber-500 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
                         title={t.archive.switchHomeGuestBtn}
                       >
                         <ArrowLeftRight className="w-3 h-3 text-neutral-950" />
@@ -776,7 +774,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsConvocatiModalOpen(true)}
-                          className="px-2 py-0.5 rounded text-[10px] font-black bg-white hover:bg-blue-50 text-[#00008B] border border-[#00008B]/40 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded text-[10px] font-black bg-white hover:bg-blue-50 text-[#00008B] border border-[#00008B]/40 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
                           title={t.convocati.modalTitle}
                         >
                           <Users className="w-3 h-3" />
@@ -786,33 +784,21 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                         </button>
                       );
                     })()}
-                    <span className="text-xs text-neutral-600 font-bold">{currentMatch.date}</span>
+                    <span className="text-xs text-neutral-600 font-bold whitespace-nowrap">{currentMatch.date}</span>
                   </div>
-                  <h3 className="text-lg font-black text-neutral-900 mt-1">
+                  <h3 className="text-lg font-black text-neutral-900 mt-1 break-words">
                     {currentMatch.homeTeam} vs {currentMatch.guestTeam}
                   </h3>
                   {currentMatch.location && (
-                    <p className="text-xs text-neutral-600 flex items-center gap-1 font-medium mt-0.5">
-                      <MapPin className="w-3.5 h-3.5" /> {currentMatch.location}
+                    <p className="text-xs text-neutral-600 flex items-center gap-1 font-medium mt-0.5 break-words">
+                      <MapPin className="w-3.5 h-3.5 flex-shrink-0" /> {currentMatch.location}
                     </p>
                   )}
                 </div>
 
-                <div className="flex flex-col items-end gap-1 self-start sm:self-auto">
-                  <div className="flex items-center gap-2">
-                    <div className="text-2xl font-black bg-[#00008B] text-white px-4 py-2 rounded-xl shadow-inner border border-blue-900">
-                      {currentMatch.scoreHome} - {currentMatch.scoreGuest}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenManualEdit('SCORE')}
-                      title={t.manualReport.quickEditBtn}
-                      aria-label={t.manualReport.quickEditBtn}
-                      className="px-2.5 py-2 rounded-xl bg-white hover:bg-blue-50 text-[#00008B] border-2 border-[#00008B]/40 font-black text-xs flex items-center gap-1 shadow-sm cursor-pointer transition-all"
-                    >
-                      <Edit className="w-4 h-4" />
-                      <span className="hidden sm:inline">{t.common.edit}</span>
-                    </button>
+                <div className="flex flex-col items-end gap-1 self-start sm:self-auto shrink-0">
+                  <div className="text-2xl font-black bg-[#00008B] text-white px-4 py-2 rounded-xl shadow-inner border border-blue-900 whitespace-nowrap shrink-0">
+                    {currentMatch.scoreHome} - {currentMatch.scoreGuest}
                   </div>
                   {(currentMatch.manualScoreOverride || currentMatch.manualPeriodScores) && (
                     <span className="text-[10px] font-black uppercase bg-amber-200 text-amber-950 px-2 py-0.5 rounded border border-amber-400">
@@ -831,28 +817,33 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
 
                 return (
                   <div className="bg-white rounded-xl p-3 border border-neutral-300 space-y-2 shadow-sm">
-                    <div className="flex items-center justify-between text-xs font-bold text-neutral-800 flex-wrap gap-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-neutral-800 flex-wrap gap-1.5">
                       <span className="flex items-center gap-1 text-[#00008B] font-black uppercase">
                         <Clock className="w-3.5 h-3.5" />
                         <span>{t.scout.periodScoreBreakdown}:</span>
                       </span>
-                      <div className="flex gap-1.5 text-xs font-black">
-                        <span className="bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300">1°T: {pScores[1].home}-{pScores[1].guest}</span>
-                        <span className="bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300">2°T: {pScores[2].home}-{pScores[2].guest}</span>
+                      <div className="flex flex-wrap gap-1.5 text-xs font-black items-center">
+                        <span className="bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300 whitespace-nowrap">1°T: {pScores[1].home}-{pScores[1].guest}</span>
+                        <span className="bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300 whitespace-nowrap">2°T: {pScores[2].home}-{pScores[2].guest}</span>
                         {pCount === 3 && (
-                          <span className="bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300">3°T: {pScores[3].home}-{pScores[3].guest}</span>
+                          <span className="bg-neutral-100 px-2 py-0.5 rounded border border-neutral-300 whitespace-nowrap">3°T: {pScores[3].home}-{pScores[3].guest}</span>
+                        )}
+                        {u14.isUnder14 && (
+                          <span className="bg-emerald-700 text-white px-2.5 py-0.5 rounded border border-emerald-900 whitespace-nowrap shrink-0">
+                            {t.pdfReport.totalGoalsSumCol}: {u14.totalGoals.home}-{u14.totalGoals.guest}
+                          </span>
                         )}
                       </div>
                     </div>
 
                     {u14.isUnder14 && (
                       <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5 text-[#00008B] font-black uppercase">
-                            <Award className="w-4 h-4 text-amber-600" />
-                            <span>{t.scout.under14PointsTitle}:</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-[#00008B] font-black uppercase min-w-0 flex-1">
+                            <Award className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                            <span className="min-w-0">{t.scout.under14PointsTitle}:</span>
                           </span>
-                          <span className="text-base font-black bg-[#00008B] text-white px-2.5 py-0.5 rounded-lg">
+                          <span className="text-base font-black bg-[#00008B] text-white px-2.5 py-0.5 rounded-lg whitespace-nowrap shrink-0">
                             {u14.totalMatchPoints.home} - {u14.totalMatchPoints.guest}
                           </span>
                         </div>
@@ -872,7 +863,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
               })()}
 
               {/* Pulsanti Azioni Partita */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                 <Button3D
                   variant="primary"
                   text={t.archive.setLiveBtnText}
@@ -966,7 +957,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
 
               {/* Dettaglio Statistiche Singoli Atleti a Schermo */}
               {(() => {
-                const statsList = Object.values(currentMatch.stats);
+                const statsList = Object.values<PlayerMatchStats>(currentMatch.stats);
                 const q = athleteBreakdownSearch.trim().toLowerCase();
                 const qNum = q.startsWith('#') ? q.slice(1).trim() : q;
                 const matchesBreakdownSearch = (st: PlayerMatchStats) => {
@@ -997,11 +988,11 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                       </div>
 
                       {/* Selettore Ruoli */}
-                      <div className="flex gap-1 bg-neutral-100 p-1 rounded-lg border border-neutral-200 self-start sm:self-auto">
+                      <div className="flex flex-wrap gap-1 bg-neutral-100 p-1 rounded-lg border border-neutral-200 self-start sm:self-auto">
                         <button
                           type="button"
                           onClick={() => setStatsTab('giocatori')}
-                          className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                          className={`min-h-[44px] px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                             statsTab === 'giocatori'
                               ? 'bg-[#00008B] text-white shadow-sm'
                               : 'text-neutral-700 hover:text-neutral-950'
@@ -1012,7 +1003,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setStatsTab('portieri')}
-                          className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                          className={`min-h-[44px] px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                             statsTab === 'portieri'
                               ? 'bg-[#00008B] text-white shadow-sm'
                               : 'text-neutral-700 hover:text-neutral-950'
@@ -1023,7 +1014,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setStatsTab('dirigenti')}
-                          className={`px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                          className={`min-h-[44px] px-3 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
                             statsTab === 'dirigenti'
                               ? 'bg-[#00008B] text-white shadow-sm'
                               : 'text-neutral-700 hover:text-neutral-950'
@@ -1220,7 +1211,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDownloadPdf(currentMatch)}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#00008B] hover:bg-blue-900 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer shadow transition-colors flex-shrink-0"
+                        className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#00008B] hover:bg-blue-900 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer shadow transition-colors flex-shrink-0"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>{t.archive.downloadBannerBtn}</span>
@@ -1243,13 +1234,14 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92vh]">
-            <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
+          <div className="w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92dvh]">
+            <div className="bg-[#00008B] text-white px-4 py-2.5 flex items-center justify-between flex-shrink-0">
               <h3 className="font-black text-base uppercase">{t.archive.modalNewMatchTitle}</h3>
               <button
                 type="button"
                 onClick={() => setIsNewMatchModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
+                aria-label={t.common.close}
+                className="w-11 h-11 rounded-lg hover:bg-white/20 text-white cursor-pointer flex items-center justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1266,40 +1258,40 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
               {/* Selettore Sede Incontro: Casa / Trasferta */}
               <div>
                 <label className="block text-xs font-black uppercase text-neutral-800 mb-1">
-                  {t.archive.matchModeLabel || 'Sede Incontro (Casa / Trasferta)'}
+                  {t.archive.matchModeLabel}
                 </label>
                 <div className="grid grid-cols-2 gap-2 bg-neutral-200 p-1 rounded-xl border border-neutral-300">
                   <button
                     type="button"
                     onClick={() => {
                       setMatchMode('CASA');
-                      setNewHomeTeam(clubInfo?.name || 'Squadra Locale');
+                      setNewHomeTeam(clubInfo?.name || t.archive.defaultLocalTeam);
                       setNewGuestTeam('');
                       setNewLocation(clubInfo?.gymnasium || '');
                     }}
-                    className={`py-2 px-3 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                       matchMode === 'CASA'
                         ? 'bg-[#00008B] text-white shadow'
                         : 'bg-transparent text-neutral-700 hover:text-neutral-900'
                     }`}
                   >
-                    <span>{t.archive.homeMatchMode || '🏠 In Casa (CASA)'}</span>
+                    <span>{t.archive.homeMatchMode}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => {
                       setMatchMode('TRASFERTA');
                       setNewHomeTeam('');
-                      setNewGuestTeam(clubInfo?.name || 'Squadra Locale');
+                      setNewGuestTeam(clubInfo?.name || t.archive.defaultLocalTeam);
                       setNewLocation('');
                     }}
-                    className={`py-2 px-3 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                    className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                       matchMode === 'TRASFERTA'
                         ? 'bg-[#00008B] text-white shadow'
                         : 'bg-transparent text-neutral-700 hover:text-neutral-900'
                     }`}
                   >
-                    <span>{t.archive.awayMatchMode || '✈️ In Trasferta (FUORI CASA)'}</span>
+                    <span>{t.archive.awayMatchMode}</span>
                   </button>
                 </div>
               </div>
@@ -1479,12 +1471,12 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
           aria-labelledby="pdf-preview-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
         >
-          <div className="relative w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92vh]">
+          <div className="relative w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92dvh]">
             {/* Header Dialog */}
-            <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-amber-300" />
-                <h3 id="pdf-preview-title" className="text-sm sm:text-base font-black tracking-wide uppercase">
+            <div className="bg-[#00008B] text-white px-4 py-2.5 flex items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-5 h-5 text-amber-300 flex-shrink-0" />
+                <h3 id="pdf-preview-title" className="text-sm sm:text-base font-black tracking-wide uppercase truncate">
                   {t.archive.pdfPreviewTitle}
                 </h3>
               </div>
@@ -1492,7 +1484,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                 type="button"
                 onClick={() => setIsPdfPreviewModalOpen(false)}
                 aria-label={t.common.close}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+                className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1509,15 +1501,15 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
             <div className="p-4 overflow-y-auto space-y-3.5 text-xs">
               {/* Box Intestazione Partita */}
               <div className="bg-white p-3.5 rounded-xl border border-neutral-300 shadow-sm space-y-1.5">
-                <div className="flex justify-between items-center text-[11px] font-bold text-neutral-500 border-b border-neutral-200 pb-1">
+                <div className="flex justify-between items-center gap-2 text-[11px] font-bold text-neutral-500 border-b border-neutral-200 pb-1 flex-wrap">
                   <span>{t.common.category}: {categories.find((c) => c.id === currentMatch.categoryId)?.name || t.common.category}</span>
-                  <span>{t.common.date}: {currentMatch.date}</span>
+                  <span className="whitespace-nowrap">{t.common.date}: {currentMatch.date}</span>
                 </div>
-                <div className="flex items-center justify-between pt-1">
-                  <div className="font-black text-sm text-neutral-900">
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <div className="font-black text-sm text-neutral-900 min-w-0 flex-1 break-words">
                     {currentMatch.homeTeam} vs {currentMatch.guestTeam}
                   </div>
-                  <div className="bg-[#00008B] text-white font-black text-sm px-2.5 py-0.5 rounded-lg shadow-inner">
+                  <div className="bg-[#00008B] text-white font-black text-sm px-2.5 py-0.5 rounded-lg shadow-inner whitespace-nowrap shrink-0">
                     {currentMatch.scoreHome} - {currentMatch.scoreGuest}
                   </div>
                 </div>
@@ -1596,17 +1588,16 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
 
             {/* Footer con pulsante di download */}
             <div className="p-3 bg-neutral-200 border-t border-neutral-300 flex flex-col sm:flex-row items-center justify-between gap-2">
-              <span className="text-[11px] text-neutral-600 font-medium">
+              <span className="text-[11px] text-neutral-600 font-medium text-center sm:text-left">
                 {t.archive.pdfPreviewReadyFooter}
               </span>
-              <div className="flex gap-2 w-full sm:w-auto">
+              <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
                 <Button3D
                   variant="secondary"
                   text={t.archive.pdfPreviewCloseBtn}
                   onClick={() => setIsPdfPreviewModalOpen(false)}
-                  fullWidth={false}
-                  minHeight={42}
-                  className="w-auto px-4"
+                  minHeight={44}
+                  className="sm:w-auto sm:min-w-[100px]"
                 />
                 <Button3D
                   variant="success"
@@ -1616,9 +1607,8 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                     handleDownloadPdf(currentMatch);
                     setIsPdfPreviewModalOpen(false);
                   }}
-                  fullWidth={false}
-                  minHeight={42}
-                  className="w-auto px-5"
+                  minHeight={44}
+                  className="sm:w-auto sm:min-w-[140px]"
                 />
               </div>
             </div>

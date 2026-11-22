@@ -57,7 +57,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
     return (
       <button
         onClick={install}
-        className={`flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-navy-950 shadow-sm transition active:scale-95 ${className}`}
+        className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-navy-950 shadow-sm transition active:scale-95 ${className}`}
         title={isIT ? 'Installa SCOUT Handball sul dispositivo' : 'Install SCOUT Handball on device'}
       >
         <Download className="h-3.5 w-3.5 stroke-[2.5]" />
@@ -71,7 +71,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
       <>
         <button
           onClick={() => setShowIOSGuide(true)}
-          className={`flex items-center gap-1.5 rounded-lg border border-amber-400/80 bg-amber-400/10 px-2.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20 transition active:scale-95 ${className}`}
+          className={`min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 rounded-lg border border-amber-400/80 bg-amber-400/10 px-2.5 py-1.5 text-xs font-bold text-amber-300 hover:bg-amber-400/20 transition active:scale-95 ${className}`}
         >
           <Smartphone className="h-3.5 w-3.5" />
           <span>{isIT ? 'Installa iOS' : 'Install iOS'}</span>
@@ -89,7 +89,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                 </div>
                 <button
                   onClick={() => setShowIOSGuide(false)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  aria-label={isIT ? 'Chiudi' : 'Close'}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <X className="h-5 w-5" />
                 </button>

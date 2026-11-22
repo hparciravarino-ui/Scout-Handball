@@ -20,7 +20,6 @@ import {
   getPeriodsCount,
   calculatePeriodScores,
   calculateUnder14Points,
-  isUnder14Category,
 } from './stats';
 import { Locale } from '../i18n/types';
 import { itTranslations } from '../i18n/it';
@@ -299,10 +298,10 @@ export function generateScoutReportPdf(
 
   const periodHead = [
     t.pdfReport.colTeam,
-    '1° Tempo',
-    '2° Tempo',
-    ...(numPeriods === 3 ? ['3° Tempo'] : []),
-    'Totale Gol',
+    u14Breakdown.isUnder14 ? '1° Tempo (da 0-0)' : '1° Tempo',
+    u14Breakdown.isUnder14 ? '2° Tempo (da 0-0)' : '2° Tempo',
+    ...(numPeriods === 3 ? [u14Breakdown.isUnder14 ? '3° Tempo (da 0-0)' : '3° Tempo'] : []),
+    u14Breakdown.isUnder14 ? (t.pdfReport.totalGoalsSumCol || 'Somma Totale Gol') : 'Totale Gol',
   ];
 
   const periodRows = [
@@ -321,6 +320,8 @@ export function generateScoutReportPdf(
       `${displayScoreGuest}`,
     ],
   ];
+
+  const sumColIdx = numPeriods === 3 ? 4 : 3;
 
   autoTable(doc, {
     startY: currentY,
@@ -345,6 +346,7 @@ export function generateScoutReportPdf(
     },
     columnStyles: {
       0: { cellWidth: 100, halign: 'left', fontStyle: 'bold' },
+      [sumColIdx]: { fillColor: [232, 240, 254], textColor: [0, 0, 139], fontStyle: 'bold' },
     },
     margin: { top: marginTop, bottom: marginBottom, left: marginLeft, right: marginRight },
     didDrawPage: () => {
@@ -379,10 +381,11 @@ export function generateScoutReportPdf(
     const t1PStr = `1°T: ${u14Breakdown.periodPoints[1].home} - ${u14Breakdown.periodPoints[1].guest}`;
     const t2PStr = `2°T: ${u14Breakdown.periodPoints[2].home} - ${u14Breakdown.periodPoints[2].guest}`;
     const t3PStr = `3°T: ${u14Breakdown.periodPoints[3].home} - ${u14Breakdown.periodPoints[3].guest}`;
+    const sumGoalsStr = `${t.pdfReport.totalGoalsSumCol || 'Somma Totale Gol'}: ${u14Breakdown.totalGoals.home} - ${u14Breakdown.totalGoals.guest}`;
     const sumPStr = `Tot. Tempi: ${u14Breakdown.totalPeriodPoints.home} - ${u14Breakdown.totalPeriodPoints.guest}`;
     const extraStr = `Extra Gol: ${u14Breakdown.extraPoints.home} - ${u14Breakdown.extraPoints.guest}`;
 
-    doc.text(`${t1PStr}  |  ${t2PStr}  |  ${t3PStr}  |  ${sumPStr}  |  ${extraStr}`, marginLeft + 4, nextY + 9.5);
+    doc.text(`${t1PStr}  |  ${t2PStr}  |  ${t3PStr}  |  ${sumGoalsStr}  |  ${sumPStr}  |  ${extraStr}`, marginLeft + 4, nextY + 9.5);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
@@ -639,6 +642,7 @@ export function generateScoutReportPdf(
   const timelineItems: TimelineItem[] = [];
   let runningHomeScore = 0;
   let runningGuestScore = 0;
+  let lastTimelinePeriod: number | null = null;
 
   if (match.actionLog && match.actionLog.length > 0) {
     const effectiveLogs: ActionLogEntry[] = [];
@@ -671,7 +675,14 @@ export function generateScoutReportPdf(
     effectiveLogs.forEach((entry) => {
       const isOurs = entry.actionType === 'FP_GOL' || entry.actionType === 'FP_7M_GOL' || entry.actionType === 'GK_GOL';
       const isOpp = entry.actionType === 'OPPONENT_GOAL' || entry.actionType === 'GK_GOL_SUBITO' || entry.actionType === 'GK_7M_SUBITO';
-      const periodLabel = `${entry.period || 1}°T`;
+      const entryPeriod = entry.period || 1;
+      const periodLabel = `${entryPeriod}°T`;
+
+      if (u14Breakdown.isUnder14 && lastTimelinePeriod !== null && lastTimelinePeriod !== entryPeriod) {
+        runningHomeScore = 0;
+        runningGuestScore = 0;
+      }
+      lastTimelinePeriod = entryPeriod;
 
       if (isOurs) {
         const deltas = getScoreDeltas(match, 'OURS');

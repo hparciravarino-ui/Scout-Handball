@@ -102,7 +102,7 @@ export const SanctionsDialog: React.FC<SanctionsDialogProps> = ({
       aria-labelledby="sanction-dialog-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-md bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="relative w-full max-w-md bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[90dvh]">
         {/* Intestazione Dialog */}
         <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -115,7 +115,7 @@ export const SanctionsDialog: React.FC<SanctionsDialogProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -130,7 +130,7 @@ export const SanctionsDialog: React.FC<SanctionsDialogProps> = ({
               <Building2 className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
             )}
             <span className="font-bold text-[11px] truncate">
-              {clubInfo?.name || 'Società Registrata'}
+              {clubInfo?.name || t.club.registeredClubFallback}
             </span>
           </div>
           <span className="bg-amber-400 text-neutral-950 font-black text-[9px] px-2 py-0.5 rounded-full uppercase flex-shrink-0">
@@ -251,20 +251,20 @@ export const SanctionsDialog: React.FC<SanctionsDialogProps> = ({
                   </div>
 
                   {/* Badges sanzioni attuali */}
-                  <div className="flex gap-1.5 items-center">
-                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-yellow-100 border border-yellow-400 text-yellow-900 font-bold text-[10px]" title="Giallo">
+                  <div className="flex gap-1.5 items-center flex-shrink-0">
+                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-yellow-100 border border-yellow-400 text-yellow-900 font-bold text-[10px]" title={t.sanctions.yellowShortTitle}>
                       <span>G</span>
                       <span className="font-black">{currentSanctions.giallo}</span>
                     </span>
-                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-amber-100 border border-amber-500 text-amber-900 font-bold text-[10px]" title="2 Minuti">
+                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-amber-100 border border-amber-500 text-amber-900 font-bold text-[10px]" title={t.sanctions.twoMinShortTitle}>
                       <span>2&apos;</span>
                       <span className="font-black">{currentSanctions.dueMinuti}</span>
                     </span>
-                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-red-100 border border-red-500 text-red-900 font-bold text-[10px]" title="Rosso">
+                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-red-100 border border-red-500 text-red-900 font-bold text-[10px]" title={t.sanctions.redShortTitle}>
                       <span>R</span>
                       <span className="font-black">{currentSanctions.rosso}</span>
                     </span>
-                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-blue-100 border border-blue-500 text-blue-900 font-bold text-[10px]" title="Blu">
+                    <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-blue-100 border border-blue-500 text-blue-900 font-bold text-[10px]" title={t.sanctions.blueShortTitle}>
                       <span>B</span>
                       <span className="font-black">{currentSanctions.blu}</span>
                     </span>
@@ -322,20 +322,20 @@ export const SanctionsDialog: React.FC<SanctionsDialogProps> = ({
                 </div>
 
                 {/* Badges sanzioni attuali dirigente */}
-                <div className="flex gap-1.5 items-center">
-                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-yellow-100 border border-yellow-400 text-yellow-900 font-bold text-[10px]" title="Giallo">
+                <div className="flex gap-1.5 items-center flex-shrink-0">
+                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-yellow-100 border border-yellow-400 text-yellow-900 font-bold text-[10px]" title={t.sanctions.yellowShortTitle}>
                     <span>G</span>
                     <span className="font-black">{currentOfficial.sanctions.giallo}</span>
                   </span>
-                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-amber-100 border border-amber-500 text-amber-900 font-bold text-[10px]" title="2 Minuti">
+                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-amber-100 border border-amber-500 text-amber-900 font-bold text-[10px]" title={t.sanctions.twoMinShortTitle}>
                     <span>2&apos;</span>
                     <span className="font-black">{currentOfficial.sanctions.dueMinuti}</span>
                   </span>
-                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-red-100 border border-red-500 text-red-900 font-bold text-[10px]" title="Rosso">
+                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-red-100 border border-red-500 text-red-900 font-bold text-[10px]" title={t.sanctions.redShortTitle}>
                     <span>R</span>
                     <span className="font-black">{currentOfficial.sanctions.rosso}</span>
                   </span>
-                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-blue-100 border border-blue-500 text-blue-900 font-bold text-[10px]" title="Blu">
+                  <span className="inline-flex flex-col items-center px-1.5 py-0.5 rounded bg-blue-100 border border-blue-500 text-blue-900 font-bold text-[10px]" title={t.sanctions.blueShortTitle}>
                     <span>B</span>
                     <span className="font-black">{currentOfficial.sanctions.blu}</span>
                   </span>

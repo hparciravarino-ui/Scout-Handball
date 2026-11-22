@@ -15,24 +15,23 @@ import {
 } from '../types/scout';
 import { Button3D } from './Button3D';
 import { SanctionsDialog } from './SanctionsDialog';
-import { ActionAssignModal } from './ActionAssignModal';
 import { ConvocatiModal } from './ConvocatiModal';
 import { MatchScheduleModal } from './MatchScheduleModal';
 import {
   ManualReportEditModal,
   ManualReportUpdatePayload,
 } from './ManualReportEditModal';
+import {
+  FieldActionPlayerModal,
+  PendingFieldActionMeta,
+} from './FieldActionPlayerModal';
 import { generateScoutReportPdf } from '../utils/pdfExport';
 import {
   calculateGoalkeeperStats,
   calculateFieldPlayerStats,
   calculatePlayerTotalActions,
   getMatchOfficials,
-  getOurSide,
-  getOpponentSide,
   getScoreDeltas,
-  getOurTeamName,
-  getOpponentTeamName,
   getUnassignedOpponentGoals,
   createEmptyPlayerStats,
   getPeriodsCount,
@@ -43,6 +42,14 @@ import {
   getMatchesToPlay,
 } from '../utils/stats';
 import {
+  GoalIcon,
+  SaveIcon,
+  MissIcon,
+  PenaltyIcon,
+  AssistIcon,
+  TurnoverIcon,
+} from './HandballIcons';
+import {
   ShieldAlert,
   RotateCcw,
   Plus,
@@ -50,20 +57,19 @@ import {
   Sparkles,
   ArrowRight,
   TrendingUp,
-  Building2,
   ArrowLeftRight,
   Clock,
   Award,
   Users,
+  User,
+  Shield,
   Search,
   X,
   Calendar,
-  ListChecks,
   Play,
   Edit,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { PlayerRole } from '../types/scout';
 
 interface ScoutLiveScreenProps {
   activeMatch: HandballMatch | null;
@@ -80,6 +86,7 @@ interface ScoutLiveScreenProps {
   ) => void;
   onUndoLastAction: () => void;
   onSetCurrentPeriod?: (period: 1 | 2 | 3) => void;
+  onResetPeriodScore?: (matchId: string, period: 1 | 2 | 3) => void;
   onUpdateMatchConvocated?: (matchId: string, convocatedPlayerIds: string[]) => void;
   onUpdateMatchReport?: (matchId: string, payload: ManualReportUpdatePayload) => void;
   onSelectActiveMatch?: (matchId: string) => void;
@@ -108,6 +115,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
   onRecordAction,
   onUndoLastAction,
   onSetCurrentPeriod,
+  onResetPeriodScore,
   onUpdateMatchConvocated,
   onUpdateMatchReport,
   onSelectActiveMatch,
@@ -117,31 +125,33 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
   onToggleMatchMode,
 }) => {
   const { t, locale } = useI18n();
+  const [activeActionTab, setActiveActionTab] = useState<'FIELD' | 'GOALKEEPER'>('FIELD');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+  const [selectedGoalkeeperId, setSelectedGoalkeeperId] = useState<string | null>(null);
+  const [sanctionTargetPlayerId, setSanctionTargetPlayerId] = useState<string | null>(null);
   const [isSanctionsDialogOpen, setIsSanctionsDialogOpen] = useState(false);
   const [isConvocatiModalOpen, setIsConvocatiModalOpen] = useState(false);
   const [isManualReportModalOpen, setIsManualReportModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
-  const [scheduleModalTab, setScheduleModalTab] = useState<'LIST' | 'CALENDAR'>('LIST');
+  const [pendingFieldAction, setPendingFieldAction] = useState<PendingFieldActionMeta | null>(null);
   const [athleteSearch, setAthleteSearch] = useState('');
-  const [athleteRoleFilter, setAthleteRoleFilter] = useState<'ALL' | PlayerRole>('ALL');
   const [showU14Details, setShowU14Details] = useState(false);
-  const [assignModal, setAssignModal] = useState<{
-    isOpen: boolean;
-    actionType: ActionType | null;
-    actionLabel: string;
-  }>({
-    isOpen: false,
-    actionType: null,
-    actionLabel: '',
-  });
+  const [confirmResetPeriod, setConfirmResetPeriod] = useState<1 | 2 | 3 | null>(null);
 
-  // Reset selezione atleta quando si cambia partita attiva
+  // Reset selezione atleta/portiere quando si cambia partita attiva
   useEffect(() => {
+    setActiveActionTab('FIELD');
     setSelectedPlayerId(null);
+    setSelectedGoalkeeperId(null);
+    setSanctionTargetPlayerId(null);
+    setPendingFieldAction(null);
     setAthleteSearch('');
-    setAthleteRoleFilter('ALL');
+    setConfirmResetPeriod(null);
   }, [activeMatch?.id]);
+
+  useEffect(() => {
+    setConfirmResetPeriod(null);
+  }, [activeMatch?.currentPeriod]);
 
   const todayIso = useMemo(() => new Date().toISOString().split('T')[0], []);
   const toPlayMatches = useMemo(() => getMatchesToPlay(matches, todayIso), [matches, todayIso]);
@@ -154,7 +164,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
   if (!activeMatch) {
     return (
       <>
-        <div className="p-4 flex flex-col items-center justify-center min-h-[60vh] text-center">
+        <div className="p-4 flex flex-col items-center justify-center min-h-[60dvh] text-center">
           <div className="w-16 h-16 rounded-2xl bg-white shadow-lg flex items-center justify-center text-[#00008B] mb-4 border-2 border-[#00008B]">
             <Sparkles className="w-8 h-8" />
           </div>
@@ -180,30 +190,14 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
             ) : (
               <>
                 {matches.length > 0 && onSelectActiveMatch && (
-                  <>
-                    <Button3D
-                      variant="primary"
-                      text={t.schedule.quickSelectBtn}
-                      icon={<ListChecks className="w-5 h-5" />}
-                      onClick={() => {
-                        setScheduleModalTab('LIST');
-                        setIsScheduleModalOpen(true);
-                      }}
-                      fullWidth={false}
-                      className="w-auto px-6"
-                    />
-                    <Button3D
-                      variant="secondary"
-                      text={t.schedule.calendarBtn}
-                      icon={<Calendar className="w-5 h-5" />}
-                      onClick={() => {
-                        setScheduleModalTab('CALENDAR');
-                        setIsScheduleModalOpen(true);
-                      }}
-                      fullWidth={false}
-                      className="w-auto px-6"
-                    />
-                  </>
+                  <Button3D
+                    variant="primary"
+                    text={t.schedule.openScheduleBtn}
+                    icon={<Calendar className="w-5 h-5" />}
+                    onClick={() => setIsScheduleModalOpen(true)}
+                    fullWidth={false}
+                    className="w-auto px-6"
+                  />
                 )}
                 <Button3D
                   variant={matches.length > 0 ? 'success' : 'primary'}
@@ -222,7 +216,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
           <MatchScheduleModal
             isOpen={isScheduleModalOpen}
             onClose={() => setIsScheduleModalOpen(false)}
-            initialTab={scheduleModalTab}
+            initialTab="LIST"
             matches={matches}
             activeMatchId={null}
             categories={categories}
@@ -242,27 +236,43 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
 
   // Lista atleti della categoria vs convocati effettivi per questa partita
   const categoryPlayers = players.filter((p) => p.categoryId === activeMatch.categoryId);
+  const categoryGoalkeepersCount = categoryPlayers.filter((p) => p.role === 'PORTIERE').length;
+  const categoryFieldPlayersCount = categoryPlayers.filter((p) => p.role === 'GIOCATORE').length;
   const effectivePlayers = getMatchConvocatedPlayers(players, activeMatch);
 
-  // Applica filtro di ricerca rapido alla barra atleti live
-  const displayedPlayers = filterPlayersAdvanced(effectivePlayers, {
+  // Portieri convocati e portiere attivo (Scheda Portieri unificata)
+  const goalkeepers = effectivePlayers
+    .filter((p) => p.role === 'PORTIERE')
+    .sort((a, b) => a.number - b.number);
+  const activeGoalkeeper =
+    goalkeepers.find((g) => g.id === selectedGoalkeeperId) ||
+    goalkeepers[0] ||
+    null;
+  const activeGoalkeeperStats = activeGoalkeeper
+    ? (activeMatch.stats[activeGoalkeeper.id] ??
+       createEmptyPlayerStats(
+         activeGoalkeeper.id,
+         activeGoalkeeper.role,
+         activeGoalkeeper.name,
+         activeGoalkeeper.number
+       ))
+    : null;
+
+  // Giocatori di movimento convocati + filtro rapido di ricerca
+  const convocatedFieldPlayers = effectivePlayers.filter((p) => p.role === 'GIOCATORE');
+  const fieldPlayers = filterPlayersAdvanced(convocatedFieldPlayers, {
     search: athleteSearch,
-    role: athleteRoleFilter,
     sortBy: 'NUMBER',
   });
+  const hasAthleteFilter = athleteSearch.trim().length > 0;
 
-  // Ordina per ruolo e numero
-  const goalkeepers = displayedPlayers.filter((p) => p.role === 'PORTIERE');
-  const fieldPlayers = displayedPlayers.filter((p) => p.role === 'GIOCATORE');
-  const hasAthleteFilter = athleteSearch.trim().length > 0 || athleteRoleFilter !== 'ALL';
-
-  // Assicura che ci sia sempre un atleta selezionato se la rosa non è vuota
+  // Assicura che ci sia sempre un giocatore di movimento selezionato se presente
   const activePlayer =
-    effectivePlayers.find((p) => p.id === selectedPlayerId) ||
-    effectivePlayers[0] ||
+    convocatedFieldPlayers.find((p) => p.id === selectedPlayerId) ||
+    convocatedFieldPlayers[0] ||
     null;
 
-  // Statistiche atleta selezionato (crea statistiche vuote in lettura se aggiunto dopo la creazione della partita, senza mutare lo stato durante il render)
+  // Statistiche giocatore attivo (crea statistiche vuote in lettura senza mutare lo stato durante il render)
   const activeStats = activePlayer
     ? (activeMatch.stats[activePlayer.id] ??
        createEmptyPlayerStats(activePlayer.id, activePlayer.role, activePlayer.name, activePlayer.number))
@@ -305,51 +315,6 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
     }
   };
 
-  const handleOpenActionAssign = (type: ActionType, label: string) => {
-    setAssignModal({
-      isOpen: true,
-      actionType: type,
-      actionLabel: label,
-    });
-  };
-
-  const handleAssignFromModal = (playerId?: string, officialLetter?: OfficialLetter) => {
-    if (!assignModal.actionType || !activeMatch) return;
-
-    let scoreHomeDelta = 0;
-    let scoreGuestDelta = 0;
-
-    if (
-      assignModal.actionType === 'FP_GOL' ||
-      assignModal.actionType === 'FP_7M_GOL' ||
-      assignModal.actionType === 'GK_GOL'
-    ) {
-      const deltas = getScoreDeltas(activeMatch, 'OURS');
-      scoreHomeDelta = deltas.home;
-      scoreGuestDelta = deltas.guest;
-    } else if (assignModal.actionType === 'GK_GOL_SUBITO' || assignModal.actionType === 'GK_7M_SUBITO') {
-      const deltas = getScoreDeltas(activeMatch, 'OPPONENT');
-      scoreHomeDelta = deltas.home;
-      scoreGuestDelta = deltas.guest;
-    }
-
-    let finalActionType = assignModal.actionType;
-    if (officialLetter) {
-      if (finalActionType === 'SANCTION_GIALLO') finalActionType = 'SANCTION_OFFICIAL_GIALLO';
-      else if (finalActionType === 'SANCTION_DUE_MINUTI') finalActionType = 'SANCTION_OFFICIAL_DUE_MINUTI';
-      else if (finalActionType === 'SANCTION_ROSSO') finalActionType = 'SANCTION_OFFICIAL_ROSSO';
-      else if (finalActionType === 'SANCTION_BLU') finalActionType = 'SANCTION_OFFICIAL_BLU';
-    }
-
-    onRecordAction(
-      finalActionType,
-      playerId,
-      scoreHomeDelta,
-      scoreGuestDelta,
-      officialLetter
-    );
-  };
-
   // Mappa sanzioni per tutti gli atleti per il dialog
   const playerSanctionsSummary: Record<string, { giallo: number; dueMinuti: number; rosso: number; blu: number }> = {};
   effectivePlayers.forEach((p) => {
@@ -369,43 +334,26 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
       {/* Barra Rapida Selezione Partita Live & Calendario */}
       {onSelectActiveMatch && (
         <div className="bg-[#F2F2F2] rounded-2xl p-2.5 border-2 border-[#00008B]/70 shadow-sm flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => {
-                setScheduleModalTab('LIST');
-                setIsScheduleModalOpen(true);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-[#00008B] hover:bg-blue-900 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all"
-            >
-              <ListChecks className="w-3.5 h-3.5 text-amber-300" />
-              <span>{t.schedule.quickSelectBtn}</span>
-              {toPlayMatches.length > 0 && (
-                <span className="bg-amber-400 text-neutral-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">
-                  {toPlayMatches.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setScheduleModalTab('CALENDAR');
-                setIsScheduleModalOpen(true);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-white hover:bg-blue-50 text-[#00008B] border-2 border-[#00008B]/40 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all"
-            >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>{t.schedule.calendarBtn}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsScheduleModalOpen(true)}
+            className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-[#00008B] hover:bg-blue-900 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all"
+          >
+            <Calendar className="w-3.5 h-3.5 text-amber-300" />
+            <span>{t.schedule.openScheduleBtn}</span>
+            {toPlayMatches.length > 0 && (
+              <span className="bg-amber-400 text-neutral-950 text-[10px] font-black px-1.5 py-0.2 rounded-full">
+                {toPlayMatches.length}
+              </span>
+            )}
+          </button>
 
           {nextToPlayMatch && (
             <button
               type="button"
               onClick={() => onSelectActiveMatch(nextToPlayMatch.id)}
               title={`${t.schedule.nextToPlayBanner}: ${nextToPlayMatch.homeTeam} vs ${nextToPlayMatch.guestTeam}`}
-              className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all max-w-full"
+              className="min-h-[44px] px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 transition-all max-w-full min-w-0"
             >
               <Play className="w-3 h-3 fill-current flex-shrink-0 text-amber-300" />
               <span className="truncate max-w-[200px]">
@@ -418,8 +366,8 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
 
       {/* Tabellone Segnapunti & Dettagli Partita */}
       <div className="bg-[#F2F2F2] rounded-2xl p-3 border-2 border-neutral-300 shadow-md">
-        <div className="flex items-center justify-between text-xs text-neutral-600 font-bold border-b border-neutral-300 pb-1 mb-2">
-          <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-start justify-between gap-2 text-xs text-neutral-600 font-bold border-b border-neutral-300 pb-1.5 mb-2">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0 flex-1">
             <span className="bg-[#00008B] text-white px-2 py-0.5 rounded text-[10px] font-black">{categoryName}</span>
             {activeMatch.isAwayMatch ? (
               <span className="bg-amber-500 text-neutral-950 px-2 py-0.5 rounded text-[10px] font-black uppercase">
@@ -433,17 +381,17 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
             <button
               type="button"
               onClick={onToggleMatchMode}
-              className="px-2 py-0.5 rounded text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-neutral-950 border border-amber-500 shadow-sm transition-all flex items-center gap-1 cursor-pointer ml-1"
-              title={t.scout.switchHomeGuestBtn || 'Inverti Casa / Ospiti'}
+              className="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-neutral-950 border border-amber-500 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+              title={t.scout.switchHomeGuestBtn}
             >
               <ArrowLeftRight className="w-3 h-3 text-neutral-950" />
-              <span>{t.scout.switchHomeGuestBtn || 'Inverti Casa / Ospiti'}</span>
+              <span>{t.scout.switchHomeGuestBtn}</span>
             </button>
             {onUpdateMatchConvocated && (
               <button
                 type="button"
                 onClick={() => setIsConvocatiModalOpen(true)}
-                className="px-2 py-0.5 rounded text-[10px] font-black bg-white hover:bg-blue-50 text-[#00008B] border border-[#00008B]/40 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded text-[10px] font-black bg-white hover:bg-blue-50 text-[#00008B] border border-[#00008B]/40 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
                 title={t.convocati.modalTitle}
               >
                 <Users className="w-3 h-3" />
@@ -456,7 +404,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setIsManualReportModalOpen(true)}
-                className="px-2 py-0.5 rounded text-[10px] font-black bg-white hover:bg-blue-50 text-[#00008B] border border-[#00008B]/40 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-2.5 py-1 rounded text-[10px] font-black bg-white hover:bg-blue-50 text-[#00008B] border border-[#00008B]/40 shadow-sm transition-all flex items-center gap-1 cursor-pointer"
                 title={t.manualReport.modalTitle}
               >
                 <Edit className="w-3 h-3" />
@@ -468,42 +416,51 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                 {t.manualReport.manualOverrideBadge}
               </span>
             )}
+            {u14Breakdown.isUnder14 && (
+              <span className="bg-blue-100 text-[#00008B] border border-[#00008B]/30 px-2 py-0.5 rounded text-[9px] font-black uppercase">
+                {t.scout.u14PerPeriodResetBadge}
+              </span>
+            )}
           </div>
-          <span className="text-[11px] font-bold text-neutral-500">{activeMatch.date}</span>
+          <span className="text-[11px] font-bold text-neutral-500 whitespace-nowrap shrink-0 pt-0.5">{activeMatch.date}</span>
         </div>
 
         {/* Squadre e Punteggio */}
         {(() => {
           const isAway = activeMatch.isAwayMatch ?? false;
-          const oppSide = getOpponentSide(activeMatch);
-          const oppScore = oppSide === 'HOME' ? activeMatch.scoreHome : activeMatch.scoreGuest;
           const unassignedOpp = getUnassignedOpponentGoals(activeMatch);
+          const displayMainHome = u14Breakdown.isUnder14
+            ? periodScores[activePeriod].home
+            : activeMatch.scoreHome;
+          const displayMainGuest = u14Breakdown.isUnder14
+            ? periodScores[activePeriod].guest
+            : activeMatch.scoreGuest;
 
           return (
             <>
-              <div className="grid grid-cols-5 items-center gap-2 text-center py-1">
-                <div className="col-span-2 text-left">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center py-1">
+                <div className="min-w-0 text-left">
                   <span className="text-[10px] uppercase font-black tracking-wider text-[#00008B] flex items-center gap-1">
                     <span>{t.common.home}</span>
-                    {!isAway && <span className="bg-amber-400 text-neutral-950 px-1 rounded text-[9px] font-black">{t.pdfReport.ourTeamMarker || '(NOI)'}</span>}
+                    {!isAway && <span className="bg-amber-400 text-neutral-950 px-1 rounded text-[9px] font-black">{t.pdfReport.ourTeamMarker}</span>}
                   </span>
                   <span className="text-base sm:text-lg font-black text-neutral-900 truncate block">
                     {activeMatch.homeTeam}
                   </span>
                 </div>
 
-                <div className="col-span-1 flex flex-col items-center justify-center bg-[#00008B] text-white py-1.5 px-3 rounded-xl shadow-inner border border-blue-900">
-                  <span className="text-2xl sm:text-3xl font-black tracking-tight leading-none">
-                    {activeMatch.scoreHome} - {activeMatch.scoreGuest}
+                <div className="flex flex-col items-center justify-center bg-[#00008B] text-white py-1.5 px-3 rounded-xl shadow-inner border border-blue-900 whitespace-nowrap shrink-0">
+                  <span className="text-2xl sm:text-3xl font-black tracking-tight leading-none whitespace-nowrap">
+                    {displayMainHome} - {displayMainGuest}
                   </span>
-                  <span className="text-[9px] font-bold text-amber-300 uppercase tracking-widest mt-0.5">
-                    {t.common.live}
+                  <span className="text-[9px] font-bold text-amber-300 uppercase tracking-widest mt-0.5 text-center">
+                    {u14Breakdown.isUnder14 ? `${activePeriod}°T • ${t.common.live}` : t.common.live}
                   </span>
                 </div>
 
-                <div className="col-span-2 text-right">
+                <div className="min-w-0 text-right">
                   <span className="text-[10px] uppercase font-black tracking-wider text-neutral-600 flex items-center justify-end gap-1">
-                    {isAway && <span className="bg-amber-400 text-neutral-950 px-1 rounded text-[9px] font-black">{t.pdfReport.ourTeamMarker || '(NOI)'}</span>}
+                    {isAway && <span className="bg-amber-400 text-neutral-950 px-1 rounded text-[9px] font-black">{t.pdfReport.ourTeamMarker}</span>}
                     <span>{t.common.guest}</span>
                   </span>
                   <span className="text-base sm:text-lg font-black text-neutral-900 truncate block">
@@ -512,8 +469,51 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                 </div>
               </div>
 
+              {/* Under 14: Slot Tempi indipendenti (0-0 ciascuno) + Slot Somma Totale Gol */}
+              {u14Breakdown.isUnder14 && (
+                <div className="mt-2 pt-2 border-t border-neutral-300 space-y-2">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {([1, 2, 3] as const).map((p) => {
+                      const isActiveP = activePeriod === p;
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => onSetCurrentPeriod && onSetCurrentPeriod(p)}
+                          className={`min-h-[44px] p-2 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                            isActiveP
+                              ? 'bg-[#00008B] text-white border-amber-400 shadow-sm'
+                              : 'bg-white text-neutral-800 border-neutral-300 hover:border-blue-400'
+                          }`}
+                        >
+                          <span className={`text-[10px] font-black uppercase ${isActiveP ? 'text-amber-300' : 'text-neutral-500'}`}>
+                            {p}° Tempo
+                          </span>
+                          <span className="text-base font-black leading-tight mt-0.5 whitespace-nowrap">
+                            {periodScores[p].home} - {periodScores[p].guest}
+                          </span>
+                          <span className={`text-[9px] font-bold mt-0.5 whitespace-nowrap ${isActiveP ? 'text-blue-100' : 'text-neutral-500'}`}>
+                            {u14Breakdown.periodPoints[p].home} - {u14Breakdown.periodPoints[p].guest} pt
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Slot Somma Totale Gol (1°T + 2°T + 3°T) */}
+                  <div className="bg-white rounded-xl px-3 py-2 border-2 border-[#00008B] shadow-sm flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-black uppercase text-[#00008B] tracking-wide min-w-0 flex-1">
+                      {t.scout.totalGoalsSumSlotLabel}
+                    </span>
+                    <div className="bg-emerald-700 text-white font-black text-xl px-3.5 py-1 rounded-xl shadow-inner border border-emerald-900 whitespace-nowrap shrink-0">
+                      {u14Breakdown.totalGoals.home} - {u14Breakdown.totalGoals.guest}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Gol rapido per avversari */}
-              <div className="mt-2.5 pt-2 border-t border-neutral-300 flex items-center justify-between">
+              <div className="mt-2.5 pt-2 border-t border-neutral-300 flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-neutral-700">{t.scout.opponentGoalLabel}:</span>
                 <div className="flex gap-2">
                   <button
@@ -523,7 +523,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                       onRecordAction('OPPONENT_GOAL_UNDO', undefined, -deltas.home, -deltas.guest);
                     }}
                     disabled={unassignedOpp <= 0}
-                    className="h-8 px-2.5 rounded-lg bg-neutral-300 hover:bg-neutral-400 disabled:opacity-40 text-neutral-900 font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors"
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-neutral-300 hover:bg-neutral-400 disabled:opacity-40 text-neutral-900 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition-colors"
                   >
                     <Minus className="w-3.5 h-3.5" /> -1
                   </button>
@@ -533,63 +533,123 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                       const deltas = getScoreDeltas(activeMatch, 'OPPONENT');
                       onRecordAction('OPPONENT_GOAL', undefined, deltas.home, deltas.guest);
                     }}
-                    className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-sm"
                   >
-                    <Plus className="w-3.5 h-3.5" /> +1 {t.scout.opponentGoalBtn || 'Avversari'}
+                    <Plus className="w-3.5 h-3.5" /> +1 {t.scout.opponentGoalBtn}
                   </button>
                 </div>
               </div>
 
-              {/* Selettore Tempo di Gioco & Ripartizione Punteggio */}
+              {/* Controlli Tempo di Gioco (senza duplicare i pulsanti tempo U14) */}
               <div className="mt-2 pt-2 border-t border-neutral-300 space-y-2">
-                <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                  <div className="flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-[#00008B]" />
-                    <span className="text-xs font-bold text-neutral-800">{t.scout.currentPeriodLabel}:</span>
-                  </div>
-
-                  <div className="flex gap-1">
-                    {([1, 2, 3] as const).slice(0, numPeriods).map((p) => {
-                      const isActiveP = activePeriod === p;
-                      return (
+                {u14Breakdown.isUnder14 ? (
+                  ((activePeriod < 3 && onSetCurrentPeriod) ||
+                    (onResetPeriodScore &&
+                      (periodScores[activePeriod].home > 0 || periodScores[activePeriod].guest > 0))) && (
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {activePeriod < 3 && onSetCurrentPeriod && (
                         <button
-                          key={p}
                           type="button"
-                          onClick={() => onSetCurrentPeriod && onSetCurrentPeriod(p)}
-                          className={`
-                            px-2.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center gap-1
-                            ${
-                              isActiveP
-                                ? 'bg-[#00008B] text-white shadow-sm ring-2 ring-blue-400'
-                                : 'bg-white hover:bg-neutral-200 text-neutral-800 border border-neutral-300'
-                            }
-                          `}
+                          onClick={() => onSetCurrentPeriod((activePeriod + 1) as 2 | 3)}
+                          className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer shadow-sm"
                         >
-                          <span>{p}°T</span>
-                          <span className="text-[10px] opacity-80">({periodScores[p].home}-{periodScores[p].guest})</span>
+                          <ArrowRight className="w-3 h-3" />
+                          <span>{t.scout.nextPeriodZeroBtn}</span>
                         </button>
-                      );
-                    })}
+                      )}
+
+                      {onResetPeriodScore &&
+                        (periodScores[activePeriod].home > 0 || periodScores[activePeriod].guest > 0) && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmResetPeriod(activePeriod)}
+                            className="min-h-[44px] min-w-[44px] px-3 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-900 border border-red-300 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer"
+                            title={t.scout.resetCurrentPeriodBtn}
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>{t.scout.resetCurrentPeriodBtn}</span>
+                          </button>
+                        )}
+                    </div>
+                  )
+                ) : (
+                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-[#00008B]" />
+                      <span className="text-xs font-bold text-neutral-800">{t.scout.currentPeriodLabel}:</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {([1, 2] as const).slice(0, numPeriods).map((p) => {
+                        const isActiveP = activePeriod === p;
+                        return (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => onSetCurrentPeriod && onSetCurrentPeriod(p)}
+                            className={`
+                              min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1
+                              ${
+                                isActiveP
+                                  ? 'bg-[#00008B] text-white shadow-sm ring-2 ring-blue-400'
+                                  : 'bg-white hover:bg-neutral-200 text-neutral-800 border border-neutral-300'
+                              }
+                            `}
+                          >
+                            <span>{p}°T</span>
+                            <span className="text-[10px] opacity-80">({periodScores[p].home}-{periodScores[p].guest})</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
+
+                {/* Conferma inline azzeramento tempo attivo a 0-0 */}
+                {confirmResetPeriod !== null && onResetPeriodScore && (
+                  <div className="p-2 rounded-xl bg-red-50 border border-red-300 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-red-900">
+                      {confirmResetPeriod}°T: {t.scout.resetPeriodConfirmMsg}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetPeriod(null)}
+                        className="min-h-[44px] px-3 py-1 rounded-lg bg-white border border-neutral-300 text-neutral-800 font-bold cursor-pointer"
+                      >
+                        {t.common.cancel}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onResetPeriodScore(activeMatch.id, confirmResetPeriod);
+                          setConfirmResetPeriod(null);
+                        }}
+                        className="min-h-[44px] px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-black cursor-pointer"
+                      >
+                        {t.common.confirm} (0-0)
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Box Punti Under 14 (FIGH) se applicabile */}
                 {u14Breakdown.isUnder14 && (
                   <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-bold space-y-1.5 shadow-sm">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => setShowU14Details(!showU14Details)}
-                        className="flex items-center gap-1 text-[#00008B] hover:text-blue-900 font-black uppercase text-[11px] cursor-pointer transition-colors"
-                        title="Mostra / Nascondi Dettaglio Punti Tempi U14"
+                        className="min-h-[44px] min-w-0 flex-1 flex items-center flex-wrap gap-1 text-[#00008B] hover:text-blue-900 font-black uppercase text-[11px] cursor-pointer transition-colors text-left"
+                        title={t.scout.u14DetailsToggleTitle}
                       >
                         <Award className="w-4 h-4 text-amber-600 flex-shrink-0" />
                         <span>{t.scout.under14PointsTitle}:</span>
                         <span className="text-[10px] text-amber-800 underline ml-1">
-                          {showU14Details ? 'Chiudi' : 'Dettagli'}
+                          {showU14Details ? t.common.close : t.common.details}
                         </span>
                       </button>
-                      <span className="text-sm font-black bg-[#00008B] text-white px-2.5 py-0.5 rounded-lg shadow-sm">
+                      <span className="text-sm font-black bg-[#00008B] text-white px-2.5 py-0.5 rounded-lg shadow-sm whitespace-nowrap shrink-0">
                         {u14Breakdown.totalMatchPoints.home} - {u14Breakdown.totalMatchPoints.guest}
                       </span>
                     </div>
@@ -626,7 +686,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                           <span className="font-bold text-[#00008B]">{u14Breakdown.periodPoints[3].guest}</span>
                         </div>
                         <div className="grid grid-cols-4 gap-1 text-center text-neutral-900 font-bold bg-amber-200/40 p-1 rounded-lg border-t border-amber-300">
-                          <span className="text-left">Extra Gol</span>
+                          <span className="text-left">Somma Gol (Extra)</span>
                           <span>{u14Breakdown.totalGoals.home} - {u14Breakdown.totalGoals.guest}</span>
                           <span className="text-[#00008B]">{u14Breakdown.extraPoints.home}</span>
                           <span className="text-[#00008B]">{u14Breakdown.extraPoints.guest}</span>
@@ -641,281 +701,112 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
         })()}
       </div>
 
-      {/* ⚡ PRIMO PIANO: GESTIONE DATI PARTITA (AZIONI & EVENTI) */}
-      <div className="bg-[#F2F2F2] rounded-2xl p-3 border-2 border-[#00008B] shadow-md space-y-2">
-        <div>
-          <h3 className="text-xs font-black uppercase text-[#00008B] flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            {t.scout.actionGridTitle || '⚡ GESTIONE DATI PARTITA (AZIONI & EVENTI)'}
-          </h3>
-          <p className="text-[11px] text-neutral-600 font-semibold" style={{ fontSize: '10px' }}>
-            {t.scout.actionGridSubtitle || 'Seleziona un\'azione per aprire l\'elenco ROSA e DIRIGENTI a cui assegnarla:'}
-          </p>
-        </div>
-
-        {/* Griglia Funzioni Rilevazione Partita */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {/* Gol Azione */}
-          <Button3D
-            variant="success"
-            text="Gol su Azione"
-            subtext="+1 per la tua squadra"
-            minHeight={50}
-            style={{ height: '57.7031px', width: '154px' }}
-            textStyle={{ fontSize: '11px', width: '97.844px' }}
-            subtextStyle={{ fontSize: '7px' }}
-            onClick={() => handleOpenActionAssign('FP_GOL', 'Gol su Azione (+1)')}
-          />
-
-          {/* Gol 7 Metri */}
-          <Button3D
-            variant="success"
-            text="Gol 7 Metri"
-            subtext="Rigore trasformato (+1)"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('FP_7M_GOL', 'Gol 7 Metri (+1)')}
-          />
-
-          {/* Tiro Fuori */}
-          <Button3D
-            variant="secondary"
-            text="Tiro Fuori / Parato"
-            subtext="Conclusione fallita"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('FP_TIRO_FUORI', 'Tiro Fuori / Parato')}
-          />
-
-          {/* 7m Sbagliato */}
-          <Button3D
-            variant="secondary"
-            text="7m Sbagliato"
-            subtext="Rigore fallito/parato"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('FP_7M_PERSO', '7m Sbagliato')}
-          />
-
-          {/* Assist */}
-          <Button3D
-            variant="primary"
-            text="Assist Vincente"
-            subtext="Passaggio gol"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('FP_ASSIST', 'Assist Vincente')}
-          />
-
-          {/* Passaggio Perso */}
-          <Button3D
-            variant="destructive"
-            text="Passaggio Perso"
-            subtext="Errore di passaggio"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('FP_PASSAGGIO_PERSO', 'Passaggio Perso')}
-          />
-
-          {/* Ricezione Persa */}
-          <Button3D
-            variant="destructive"
-            text="Ricezione Persa"
-            subtext="Palla persa in presa"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('FP_RICEZIONE_PERSA', 'Ricezione Persa')}
-          />
-
-          {/* Parata Portiere */}
-          <Button3D
-            variant="success"
-            text="Parata Portiere"
-            subtext="Tiro az. respinto"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('GK_PARATA', 'Parata Portiere')}
-          />
-
-          {/* Gol Subito Portiere */}
-          <Button3D
-            variant="destructive"
-            text="Gol Subito (Portiere)"
-            subtext="Rete subita (+1 avv.)"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('GK_GOL_SUBITO', 'Gol Subito Portiere (+1 Avv.)')}
-          />
-
-          {/* Parata 7m Portiere */}
-          <Button3D
-            variant="success"
-            text="Parata 7m Portiere"
-            subtext="Rigore respinto"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('GK_7M_PARATO', 'Parata 7m Portiere')}
-          />
-
-          {/* Gol Portiere */}
-          <Button3D
-            variant="success"
-            text={t.scout.gkGoalAction}
-            subtext={t.scout.gkGoalActionSub}
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('GK_GOL', `${t.scout.gkGoalAction} (+1)`)}
-          />
-
-          {/* Assist Portiere */}
-          <Button3D
-            variant="primary"
-            text={t.scout.gkAssistAction}
-            subtext={t.scout.gkAssistActionSub}
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('GK_ASSIST', t.scout.gkAssistAction)}
-          />
-
-          {/* Cartellino Giallo */}
-          <Button3D
-            variant="cardYellow"
-            text="Cartellino Giallo"
-            subtext="Ammonizione (IHF)"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('SANCTION_GIALLO', 'Cartellino Giallo (Ammonizione)')}
-          />
-
-          {/* 2 Minuti */}
-          <Button3D
-            variant="secondary"
-            text="2 Minuti Sospensione"
-            subtext="Inferiorità temporanea"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('SANCTION_DUE_MINUTI', 'Sospensione 2 Minuti')}
-          />
-
-          {/* Cartellino Rosso */}
-          <Button3D
-            variant="destructive"
-            text="Cartellino Rosso"
-            subtext="Squalifica (IHF)"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('SANCTION_ROSSO', 'Cartellino Rosso (Squalifica)')}
-          />
-
-          {/* Cartellino Blu */}
-          <Button3D
-            variant="primary"
-            text="Cartellino Blu"
-            subtext="Rapporto scritto"
-            minHeight={50}
-            onClick={() => handleOpenActionAssign('SANCTION_BLU', 'Cartellino Blu (Rapporto)')}
-          />
-        </div>
-      </div>
-
-      {/* Selettore Atleti Orizzontale a Scorrimento */}
-      <div className="bg-[#F2F2F2] rounded-2xl p-2.5 border-2 border-neutral-300 shadow-sm space-y-2">
-        <div className="flex items-center justify-between gap-2 flex-wrap px-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase text-neutral-800">
-              {t.scout.selectAthleteTitle} ({effectivePlayers.length}/{categoryPlayers.length}):
+      {/* 🔀 INTERFACCIA TABULATA AZIONI DI GIOCO: AZIONI DI CAMPO vs SCHEDA PORTIERE */}
+      <div
+        className={`bg-[#F2F2F2] rounded-2xl p-3 border-2 shadow-md space-y-3 transition-colors ${
+          activeActionTab === 'GOALKEEPER' ? 'border-emerald-700' : 'border-[#00008B]'
+        }`}
+      >
+        {/* Barra Tab Selezione Reparto */}
+        <div
+          role="tablist"
+          aria-label={t.common.actions}
+          className="grid grid-cols-2 gap-1.5 bg-neutral-200/90 p-1 rounded-xl border border-neutral-300"
+        >
+          <button
+            type="button"
+            role="tab"
+            id="scout-tab-field"
+            aria-selected={activeActionTab === 'FIELD'}
+            aria-controls="scout-tabpanel-field"
+            onClick={() => setActiveActionTab('FIELD')}
+            className={`min-h-[48px] px-2.5 py-1.5 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all min-w-0 ${
+              activeActionTab === 'FIELD'
+                ? 'bg-[#00008B] text-white shadow-sm ring-1 ring-amber-400'
+                : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-950'
+            }`}
+          >
+            <User className="w-4 h-4 flex-shrink-0" />
+            <span className="whitespace-normal break-words leading-tight text-center">
+              {t.scout.actionTabField}
             </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {onUpdateMatchConvocated && (
-              <button
-                type="button"
-                onClick={() => setIsConvocatiModalOpen(true)}
-                className="text-[11px] font-black text-[#00008B] bg-white hover:bg-blue-50 border border-[#00008B]/40 px-2 py-0.5 rounded-lg flex items-center gap-1 cursor-pointer transition-colors"
-              >
-                <Users className="w-3 h-3" />
-                <span>{t.convocati.manageBtn}</span>
-              </button>
-            )}
-            {activePlayer && (
-              <span className="text-xs font-bold text-[#00008B] bg-blue-100 px-2 py-0.5 rounded-full">
-                #{activePlayer.number} {activePlayer.name}
-              </span>
-            )}
-          </div>
+            <span
+              className={`text-[10px] font-black px-1.5 py-0.2 rounded-full whitespace-nowrap shrink-0 ${
+                activeActionTab === 'FIELD'
+                  ? 'bg-amber-400 text-neutral-950'
+                  : 'bg-neutral-300 text-neutral-800'
+              }`}
+            >
+              {convocatedFieldPlayers.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="scout-tab-goalkeeper"
+            aria-selected={activeActionTab === 'GOALKEEPER'}
+            aria-controls="scout-tabpanel-goalkeeper"
+            onClick={() => setActiveActionTab('GOALKEEPER')}
+            className={`min-h-[48px] px-2.5 py-1.5 rounded-lg text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all min-w-0 ${
+              activeActionTab === 'GOALKEEPER'
+                ? 'bg-emerald-700 text-white shadow-sm ring-1 ring-amber-400'
+                : 'text-neutral-700 hover:bg-white/70 hover:text-neutral-950'
+            }`}
+          >
+            <Shield className="w-4 h-4 flex-shrink-0" />
+            <span className="whitespace-normal break-words leading-tight text-center">
+              {t.scout.actionTabGoalkeeper}
+            </span>
+            <span
+              className={`text-[10px] font-black px-1.5 py-0.2 rounded-full whitespace-nowrap shrink-0 ${
+                activeActionTab === 'GOALKEEPER'
+                  ? 'bg-amber-400 text-neutral-950'
+                  : 'bg-neutral-300 text-neutral-800'
+              }`}
+            >
+              {goalkeepers.length}
+            </span>
+          </button>
         </div>
 
-        {/* Barra Filtro Rapido Atleti Convocati */}
-        {effectivePlayers.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 px-1">
-            <div className="relative flex-1 min-w-[160px]">
-              <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={athleteSearch}
-                onChange={(e) => setAthleteSearch(e.target.value)}
-                placeholder={t.filters.searchPlayerPlaceholder}
-                className="w-full h-8 pl-8 pr-7 bg-white border border-neutral-300 rounded-lg text-xs font-bold text-neutral-900 focus:border-[#00008B] focus:outline-none"
-              />
-              {athleteSearch && (
-                <button
-                  type="button"
-                  onClick={() => setAthleteSearch('')}
-                  aria-label={t.common.close}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="flex bg-neutral-200 p-0.5 rounded-lg border border-neutral-300">
-              {(['ALL', 'PORTIERE', 'GIOCATORE'] as const).map((roleOpt) => (
-                <button
-                  key={roleOpt}
-                  type="button"
-                  onClick={() => setAthleteRoleFilter(roleOpt)}
-                  className={`px-2 py-1 rounded-md text-[10px] font-black cursor-pointer transition-all ${
-                    athleteRoleFilter === roleOpt
-                      ? 'bg-[#00008B] text-white shadow-sm'
-                      : 'text-neutral-700 hover:text-black'
-                  }`}
-                >
-                  {roleOpt === 'ALL'
-                    ? t.convocati.statusAll
-                    : roleOpt === 'PORTIERE'
-                    ? t.common.goalkeeperShort
-                    : t.common.fieldPlayerShort}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {effectivePlayers.length === 0 ? (
-          <div className="p-3 text-center text-xs text-neutral-600 font-bold">
-            {t.scout.noPlayersCategory}{' '}
-            <button
-              type="button"
-              onClick={onNavigateToRoster}
-              className="text-[#00008B] underline font-black ml-1 cursor-pointer"
-            >
-              {t.scout.addPlayersLink}
-            </button>
-          </div>
-        ) : displayedPlayers.length === 0 ? (
-          <div className="p-3 text-center text-xs text-neutral-600 font-bold bg-white rounded-xl border border-dashed border-neutral-300 space-y-1.5">
-            <p>{t.convocati.noPlayersMatchFilter}</p>
-            {hasAthleteFilter && (
-              <button
-                type="button"
-                onClick={() => {
-                  setAthleteSearch('');
-                  setAthleteRoleFilter('ALL');
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[#00008B] text-white text-[11px] font-bold cursor-pointer"
-              >
-                {t.filters.resetFiltersBtn}
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {/* Riga Portieri */}
-            {goalkeepers.length > 0 && (
-              <div>
-                <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider block mb-1">
-                  {t.scout.goalkeepersSection}
-                </span>
+        {/* 🧤 SCHEDA PORTIERE DEDICATA (isolata dalle azioni di campo) */}
+        {activeActionTab === 'GOALKEEPER' && (
+          <div
+            role="tabpanel"
+            id="scout-tabpanel-goalkeeper"
+            aria-labelledby="scout-tab-goalkeeper"
+            className="space-y-3"
+          >
+            {goalkeepers.length === 0 ? (
+              <div className="p-3 text-center text-xs text-neutral-600 font-bold bg-white rounded-xl border border-dashed border-emerald-300 space-y-2">
+                <p>{t.scout.noGoalkeepersConvocated}</p>
+                <div className="flex justify-center">
+                  {categoryGoalkeepersCount > 0 && onUpdateMatchConvocated ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsConvocatiModalOpen(true)}
+                      className="min-h-[44px] px-3.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-black cursor-pointer"
+                    >
+                      {t.convocati.manageBtn}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onNavigateToRoster}
+                      className="min-h-[44px] px-3.5 py-1 rounded-lg bg-white border border-emerald-700 text-emerald-900 text-xs font-black cursor-pointer"
+                    >
+                      {t.scout.addPlayersLink}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+                {/* Selettore Portieri Convocati */}
                 <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
                   {goalkeepers.map((gk) => {
-                    const isSelected = activePlayer?.id === gk.id;
+                    const isSelected = activeGoalkeeper?.id === gk.id;
                     const st = activeMatch.stats[gk.id];
                     const totActions = st ? calculatePlayerTotalActions(st) : 0;
 
@@ -923,25 +814,25 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                       <button
                         key={gk.id}
                         type="button"
-                        onClick={() => setSelectedPlayerId(gk.id)}
+                        onClick={() => setSelectedGoalkeeperId(gk.id)}
                         className={`
-                          flex-shrink-0 min-w-[70px] px-2 py-1.5 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[48px]
+                          flex-shrink-0 min-w-[76px] px-2.5 py-1.5 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[48px]
                           ${
                             isSelected
-                              ? 'bg-[#00008B] text-white border-amber-400 ring-2 ring-amber-300 shadow-md scale-105'
-                              : 'bg-white text-neutral-900 border-neutral-300 hover:border-blue-400'
+                              ? 'bg-emerald-700 text-white border-amber-400 ring-2 ring-amber-300 shadow-md'
+                              : 'bg-white text-neutral-900 border-neutral-300 hover:border-emerald-500'
                           }
                         `}
                       >
                         <div className="flex items-center gap-1">
                           <span className="font-black text-sm">#{gk.number}</span>
-                          <span className="text-[10px] opacity-80 font-bold">{t.common.goalkeeperShort}</span>
+                          <span className="text-[10px] opacity-85 font-bold">{t.common.goalkeeperShort}</span>
                         </div>
-                        <span className="text-[11px] font-bold truncate max-w-[65px] leading-tight">
+                        <span className="text-[11px] font-bold truncate max-w-[72px] leading-tight">
                           {gk.name}
                         </span>
                         <span
-                          className={`text-[9px] font-bold mt-0.5 px-1 rounded-full ${
+                          className={`text-[9px] font-bold mt-0.5 px-1.5 rounded-full ${
                             isSelected ? 'bg-amber-400 text-neutral-950 font-black' : 'bg-neutral-200 text-neutral-700'
                           }`}
                         >
@@ -951,107 +842,268 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                     );
                   })}
                 </div>
-              </div>
-            )}
 
-            {/* Riga Giocatori di Movimento */}
-            {fieldPlayers.length > 0 && (
-              <div>
-                <span className="text-[10px] font-black uppercase text-blue-900 tracking-wider block mb-1">
-                  {t.scout.fieldPlayersSection}
-                </span>
-                <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
-                  {fieldPlayers.map((fp) => {
-                    const isSelected = activePlayer?.id === fp.id;
-                    const st = activeMatch.stats[fp.id];
-                    const totActions = st ? calculatePlayerTotalActions(st) : 0;
+                {/* Riepilogo Statistiche Live Portiere Selezionato */}
+                {activeGoalkeeper && activeGoalkeeperStats && (
+                  <div className="bg-emerald-50/90 rounded-xl p-2.5 border border-emerald-300 flex items-center gap-2.5 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-lg flex-shrink-0 shadow">
+                      #{activeGoalkeeper.number}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-black text-neutral-900 text-sm sm:text-base truncate">
+                          {activeGoalkeeper.name}
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded font-black bg-emerald-200 text-emerald-950 flex-shrink-0">
+                          {t.common.goalkeeper}
+                        </span>
+                      </div>
+                      <div className="text-xs text-neutral-700 font-semibold flex items-center gap-x-3 gap-y-0.5 mt-0.5 flex-wrap">
+                        <span>
+                          {t.scout.saves}:{' '}
+                          <strong className="text-emerald-700">
+                            {calculateGoalkeeperStats(activeGoalkeeperStats.goalkeeper).parateTotali}
+                          </strong>
+                        </span>
+                        <span>
+                          {t.scout.concededAction}:{' '}
+                          <strong className="text-red-700">
+                            {calculateGoalkeeperStats(activeGoalkeeperStats.goalkeeper).golSubitiTotali}
+                          </strong>
+                        </span>
+                        <span>
+                          %:{' '}
+                          <strong>
+                            {calculateGoalkeeperStats(activeGoalkeeperStats.goalkeeper).percentualeParateTotale}%
+                          </strong>
+                        </span>
+                        <span>
+                          {t.scout.goals}:{' '}
+                          <strong className="text-[#00008B]">
+                            {calculateGoalkeeperStats(activeGoalkeeperStats.goalkeeper).gol}
+                          </strong>
+                        </span>
+                        <span>
+                          {t.scout.assist}:{' '}
+                          <strong>
+                            {calculateGoalkeeperStats(activeGoalkeeperStats.goalkeeper).assist}
+                          </strong>
+                        </span>
+                        <span>
+                          {t.scout.totalActions}:{' '}
+                          <strong className="text-emerald-900">
+                            {calculatePlayerTotalActions(activeGoalkeeperStats)}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
-                    return (
-                      <button
-                        key={fp.id}
-                        type="button"
-                        onClick={() => setSelectedPlayerId(fp.id)}
-                        className={`
-                          flex-shrink-0 min-w-[70px] px-2 py-1.5 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[48px]
-                          ${
-                            isSelected
-                              ? 'bg-[#00008B] text-white border-amber-400 ring-2 ring-amber-300 shadow-md scale-105'
-                              : 'bg-white text-neutral-900 border-neutral-300 hover:border-blue-400'
-                          }
-                        `}
-                      >
-                        <div className="flex items-center gap-1">
-                          <span className="font-black text-sm">#{fp.number}</span>
-                          <span className="text-[10px] opacity-80 font-bold">{t.common.fieldPlayerShort}</span>
-                        </div>
-                        <span className="text-[11px] font-bold truncate max-w-[65px] leading-tight">
-                          {fp.name}
-                        </span>
-                        <span
-                          className={`text-[9px] font-bold mt-0.5 px-1 rounded-full ${
-                            isSelected ? 'bg-amber-400 text-neutral-950 font-black' : 'bg-neutral-200 text-neutral-700'
-                          }`}
-                        >
-                          {t.common.actions}: {totActions}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                {/* Pulsanti Azione Portiere One-Touch (2+2+2: Azione / 7m / Fase Offensiva) */}
+                {activeGoalkeeper && activeGoalkeeperStats && (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Button3D
+                        variant="success"
+                        text={t.scout.saveAction}
+                        subtext={t.scout.saveActionSub}
+                        icon={<SaveIcon className="w-4 h-4" />}
+                        minHeight={56}
+                        badge={activeGoalkeeperStats.goalkeeper.parate}
+                        onClick={() => onRecordAction('GK_PARATA', activeGoalkeeper.id, 0, 0)}
+                      />
+
+                      <Button3D
+                        variant="destructive"
+                        text={t.scout.concededAction}
+                        subtext={t.scout.concededActionSub}
+                        icon={<GoalIcon className="w-4 h-4" />}
+                        minHeight={56}
+                        badge={activeGoalkeeperStats.goalkeeper.golSubiti}
+                        onClick={() =>
+                          onRecordAction('GK_GOL_SUBITO', activeGoalkeeper.id, oppDeltas.home, oppDeltas.guest)
+                        }
+                      />
+
+                      <Button3D
+                        variant="success"
+                        text={t.scout.save7mAction}
+                        subtext={t.scout.save7mActionSub}
+                        icon={<PenaltyIcon className="w-4 h-4" />}
+                        minHeight={54}
+                        badge={activeGoalkeeperStats.goalkeeper.rigoriParati}
+                        onClick={() => onRecordAction('GK_7M_PARATO', activeGoalkeeper.id, 0, 0)}
+                      />
+
+                      <Button3D
+                        variant="destructive"
+                        text={t.scout.conceded7mAction}
+                        subtext={t.scout.conceded7mActionSub}
+                        icon={<PenaltyIcon className="w-4 h-4" />}
+                        minHeight={54}
+                        badge={activeGoalkeeperStats.goalkeeper.rigoriSubiti}
+                        onClick={() =>
+                          onRecordAction('GK_7M_SUBITO', activeGoalkeeper.id, oppDeltas.home, oppDeltas.guest)
+                        }
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <Button3D
+                        variant="success"
+                        text={t.scout.gkGoalAction}
+                        subtext={t.scout.gkGoalActionSub}
+                        icon={<GoalIcon className="w-4 h-4" />}
+                        minHeight={52}
+                        badge={activeGoalkeeperStats.goalkeeper.gol || 0}
+                        onClick={() =>
+                          onRecordAction('GK_GOL', activeGoalkeeper.id, ourDeltas.home, ourDeltas.guest)
+                        }
+                      />
+
+                      <Button3D
+                        variant="primary"
+                        text={t.scout.gkAssistAction}
+                        subtext={t.scout.gkAssistActionSub}
+                        icon={<AssistIcon className="w-4 h-4" />}
+                        minHeight={52}
+                        badge={activeGoalkeeperStats.goalkeeper.assist || 0}
+                        onClick={() => onRecordAction('GK_ASSIST', activeGoalkeeper.id, 0, 0)}
+                      />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
-      </div>
 
-      {/* Scheda Riepilogo Atleta Attivo & Pulsante Cartellini */}
-      {activePlayer && activeStats && (
-        <div className="bg-[#F2F2F2] rounded-2xl p-3 border-2 border-neutral-300 shadow-sm flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-[#00008B] text-white flex items-center justify-center font-black text-xl flex-shrink-0 shadow">
-              #{activePlayer.number}
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-black text-neutral-900 text-base truncate">
-                  {activePlayer.name}
-                </span>
-                <span className="text-xs px-2 py-0.5 rounded font-black bg-blue-200 text-blue-900 flex-shrink-0">
-                  {activePlayer.role === 'PORTIERE' ? t.common.goalkeeper : t.common.fieldPlayer}
-                </span>
+        {/* 🤾 SCHEDA GIOCATORI DI MOVIMENTO (AZIONI DI CAMPO) */}
+        {activeActionTab === 'FIELD' && (
+          <div
+            role="tabpanel"
+            id="scout-tabpanel-field"
+            aria-labelledby="scout-tab-field"
+            className="space-y-3"
+          >
+            {/* Barra Filtro Rapido Giocatori di Movimento Convocati */}
+            {convocatedFieldPlayers.length > 0 && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={athleteSearch}
+                  onChange={(e) => setAthleteSearch(e.target.value)}
+                  placeholder={t.filters.searchPlayerPlaceholder}
+                  className="w-full h-11 pl-8 pr-9 bg-white border border-neutral-300 rounded-lg text-xs font-bold text-neutral-900 focus:border-[#00008B] focus:outline-none"
+                />
+                {athleteSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setAthleteSearch('')}
+                    aria-label={t.common.close}
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
+            )}
 
-              {/* Statistiche riepilogative live in tempo reale */}
-              <div className="text-xs text-neutral-700 font-semibold flex items-center gap-3 mt-0.5 flex-wrap">
-                {activePlayer.role === 'PORTIERE' ? (
-                  <>
-                    <span>
-                      {t.scout.saves}:{' '}
-                      <strong className="text-emerald-700">
-                        {calculateGoalkeeperStats(activeStats.goalkeeper).parateTotali}
-                      </strong>
+            {convocatedFieldPlayers.length === 0 ? (
+              <div className="p-3 text-center text-xs text-neutral-600 font-bold bg-white rounded-xl border border-dashed border-neutral-300 space-y-2">
+                <p>{t.scout.noFieldPlayersConvocated}</p>
+                <div className="flex justify-center">
+                  {categoryFieldPlayersCount > 0 && onUpdateMatchConvocated ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsConvocatiModalOpen(true)}
+                      className="min-h-[44px] px-3.5 py-1 rounded-lg bg-[#00008B] text-white text-xs font-black cursor-pointer"
+                    >
+                      {t.convocati.manageBtn}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={onNavigateToRoster}
+                      className="min-h-[44px] px-3.5 py-1 rounded-lg bg-white border border-[#00008B] text-[#00008B] text-xs font-black cursor-pointer"
+                    >
+                      {t.scout.addPlayersLink}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : fieldPlayers.length === 0 ? (
+              <div className="p-3 text-center text-xs text-neutral-600 font-bold bg-white rounded-xl border border-dashed border-neutral-300 space-y-1.5">
+                <p>{t.convocati.noPlayersMatchFilter}</p>
+                {hasAthleteFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setAthleteSearch('')}
+                    className="min-h-[44px] px-3 py-1 rounded-lg bg-[#00008B] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    {t.filters.resetFiltersBtn}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-thin">
+                {fieldPlayers.map((fp) => {
+                  const isSelected = activePlayer?.id === fp.id;
+                  const st = activeMatch.stats[fp.id];
+                  const totActions = st ? calculatePlayerTotalActions(st) : 0;
+
+                  return (
+                    <button
+                      key={fp.id}
+                      type="button"
+                      onClick={() => setSelectedPlayerId(fp.id)}
+                      className={`
+                        flex-shrink-0 min-w-[70px] px-2 py-1.5 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center min-h-[48px]
+                        ${
+                          isSelected
+                            ? 'bg-[#00008B] text-white border-amber-400 ring-2 ring-amber-300 shadow-md'
+                            : 'bg-white text-neutral-900 border-neutral-300 hover:border-blue-400'
+                        }
+                      `}
+                    >
+                      <div className="flex items-center gap-1">
+                        <span className="font-black text-sm">#{fp.number}</span>
+                        <span className="text-[10px] opacity-80 font-bold">{t.common.fieldPlayerShort}</span>
+                      </div>
+                      <span className="text-[11px] font-bold truncate max-w-[65px] leading-tight">
+                        {fp.name}
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold mt-0.5 px-1 rounded-full ${
+                          isSelected ? 'bg-amber-400 text-neutral-950 font-black' : 'bg-neutral-200 text-neutral-700'
+                        }`}
+                      >
+                        {t.common.actions}: {totActions}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Riepilogo Statistiche Live Giocatore di Movimento Selezionato */}
+            {activePlayer && activeStats && (
+              <div className="bg-blue-50/90 rounded-xl p-2.5 border border-blue-300 flex items-center gap-2.5 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-[#00008B] text-white flex items-center justify-center font-black text-lg flex-shrink-0 shadow">
+                  #{activePlayer.number}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-black text-neutral-900 text-sm sm:text-base truncate">
+                      {activePlayer.name}
                     </span>
-                    <span>
-                      %:{' '}
-                      <strong>
-                        {calculateGoalkeeperStats(activeStats.goalkeeper).percentualeParateTotale}%
-                      </strong>
+                    <span className="text-[10px] px-2 py-0.5 rounded font-black bg-blue-200 text-blue-900 flex-shrink-0">
+                      {t.common.fieldPlayer}
                     </span>
-                    <span>
-                      {t.scout.goals}:{' '}
-                      <strong className="text-[#00008B]">
-                        {calculateGoalkeeperStats(activeStats.goalkeeper).gol}
-                      </strong>
-                    </span>
-                    <span>
-                      {t.scout.assist}:{' '}
-                      <strong>
-                        {calculateGoalkeeperStats(activeStats.goalkeeper).assist}
-                      </strong>
-                    </span>
-                  </>
-                ) : (
-                  <>
+                  </div>
+                  <div className="text-xs text-neutral-700 font-semibold flex items-center gap-x-3 gap-y-0.5 mt-0.5 flex-wrap">
                     <span>
                       {t.scout.goals}:{' '}
                       <strong className="text-emerald-700">
@@ -1068,201 +1120,214 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
                       {t.scout.assist}:{' '}
                       <strong>{calculateFieldPlayerStats(activeStats.field).assist}</strong>
                     </span>
-                  </>
-                )}
-                <span>
-                  {t.scout.totalActions}:{' '}
-                  <strong className="text-[#00008B]">
-                    {calculatePlayerTotalActions(activeStats)}
-                  </strong>
-                </span>
+                    <span>
+                      {t.scout.totalActions}:{' '}
+                      <strong className="text-[#00008B]">
+                        {calculatePlayerTotalActions(activeStats)}
+                      </strong>
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Pulsanti Azioni in Campo (con apertura Form Selezione Giocatore) */}
+            {activePlayer && activeStats && (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Button3D
+                    variant="success"
+                    text={t.scout.goalAction}
+                    subtext={t.scout.goalActionSub}
+                    icon={<GoalIcon className="w-4 h-4" />}
+                    minHeight={56}
+                    badge={activeStats.field.gol}
+                    onClick={() =>
+                      setPendingFieldAction({
+                        actionType: 'FP_GOL',
+                        label: t.scout.goalAction,
+                        subtext: t.scout.goalActionSub,
+                        variant: 'success',
+                        icon: <GoalIcon className="w-5 h-5" />,
+                        scoreDeltaLabel: '+1',
+                        scoreHomeDelta: ourDeltas.home,
+                        scoreGuestDelta: ourDeltas.guest,
+                      })
+                    }
+                  />
+
+                  <Button3D
+                    variant="secondary"
+                    text={t.scout.missedAction}
+                    subtext={t.scout.missedActionSub}
+                    icon={<MissIcon className="w-4 h-4" />}
+                    minHeight={56}
+                    badge={activeStats.field.tiriFuori}
+                    onClick={() =>
+                      setPendingFieldAction({
+                        actionType: 'FP_TIRO_FUORI',
+                        label: t.scout.missedAction,
+                        subtext: t.scout.missedActionSub,
+                        variant: 'secondary',
+                        icon: <MissIcon className="w-5 h-5" />,
+                        scoreHomeDelta: 0,
+                        scoreGuestDelta: 0,
+                      })
+                    }
+                  />
+
+                  <Button3D
+                    variant="success"
+                    text={t.scout.goal7mAction}
+                    subtext={t.scout.goal7mActionSub}
+                    icon={<PenaltyIcon className="w-4 h-4" />}
+                    minHeight={54}
+                    badge={activeStats.field.rigoriGol}
+                    onClick={() =>
+                      setPendingFieldAction({
+                        actionType: 'FP_7M_GOL',
+                        label: t.scout.goal7mAction,
+                        subtext: t.scout.goal7mActionSub,
+                        variant: 'success',
+                        icon: <PenaltyIcon className="w-5 h-5" />,
+                        scoreDeltaLabel: '+1',
+                        scoreHomeDelta: ourDeltas.home,
+                        scoreGuestDelta: ourDeltas.guest,
+                      })
+                    }
+                  />
+
+                  <Button3D
+                    variant="secondary"
+                    text={t.scout.missed7mAction}
+                    subtext={t.scout.missed7mActionSub}
+                    icon={<PenaltyIcon className="w-4 h-4" />}
+                    minHeight={54}
+                    badge={activeStats.field.rigoriPersi}
+                    onClick={() =>
+                      setPendingFieldAction({
+                        actionType: 'FP_7M_PERSO',
+                        label: t.scout.missed7mAction,
+                        subtext: t.scout.missed7mActionSub,
+                        variant: 'secondary',
+                        icon: <PenaltyIcon className="w-5 h-5" />,
+                        scoreHomeDelta: 0,
+                        scoreGuestDelta: 0,
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <Button3D
+                    variant="primary"
+                    text={t.scout.assistAction}
+                    subtext={t.scout.assistActionSub}
+                    icon={<AssistIcon className="w-4 h-4 hidden sm:block" />}
+                    minHeight={52}
+                    badge={activeStats.field.assist}
+                    onClick={() =>
+                      setPendingFieldAction({
+                        actionType: 'FP_ASSIST',
+                        label: t.scout.assistAction,
+                        subtext: t.scout.assistActionSub,
+                        variant: 'primary',
+                        icon: <AssistIcon className="w-5 h-5" />,
+                        scoreHomeDelta: 0,
+                        scoreGuestDelta: 0,
+                      })
+                    }
+                  />
+
+                  <Button3D
+                    variant="destructive"
+                    text={t.scout.lostPassAction}
+                    subtext={t.scout.lostPassActionSub}
+                    icon={<TurnoverIcon className="w-4 h-4 hidden sm:block" />}
+                    minHeight={52}
+                    badge={activeStats.field.passaggiPersi}
+                    onClick={() =>
+                      setPendingFieldAction({
+                        actionType: 'FP_PASSAGGIO_PERSO',
+                        label: t.scout.lostPassAction,
+                        subtext: t.scout.lostPassActionSub,
+                        variant: 'destructive',
+                        icon: <TurnoverIcon className="w-5 h-5" />,
+                        scoreHomeDelta: 0,
+                        scoreGuestDelta: 0,
+                      })
+                    }
+                  />
+
+                  <Button3D
+                    variant="destructive"
+                    text={t.scout.lostCatchAction}
+                    subtext={t.scout.lostCatchActionSub}
+                    icon={<TurnoverIcon className="w-4 h-4 hidden sm:block" />}
+                    minHeight={52}
+                    badge={activeStats.field.passaggiPersiRicezione}
+                    onClick={() =>
+                      setPendingFieldAction({
+                        actionType: 'FP_RICEZIONE_PERSA',
+                        label: t.scout.lostCatchAction,
+                        subtext: t.scout.lostCatchActionSub,
+                        variant: 'destructive',
+                        icon: <TurnoverIcon className="w-5 h-5" />,
+                        scoreHomeDelta: 0,
+                        scoreGuestDelta: 0,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Barra Unica Condivisa: Ultima Azione + Sanzioni + Annulla */}
+        <div className="pt-2.5 border-t border-neutral-300 space-y-2">
+          <div className="bg-white/80 rounded-xl px-2.5 py-1.5 border border-neutral-300 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2 min-w-0">
+            <span className="text-[10px] font-black uppercase text-neutral-500 whitespace-nowrap shrink-0">
+              {t.scout.lastActionRecorded}:
+            </span>
+            {activeMatch.actionLog && activeMatch.actionLog.length > 0 ? (
+              <span className="text-xs font-bold text-neutral-900 truncate min-w-0">
+                {activeMatch.actionLog[activeMatch.actionLog.length - 1].label}
+              </span>
+            ) : (
+              <span className="text-xs italic text-neutral-500 truncate min-w-0">
+                {t.scout.noActionRecordedYet}
+              </span>
+            )}
           </div>
 
-          {/* Pulsante Finestra Cartellini */}
-          <div className="flex-shrink-0 w-32">
+          <div className="grid grid-cols-2 gap-2.5">
             <Button3D
               variant="cardYellow"
-              text={t.sanctions.yellowCardText.split(' ')[0]}
+              text={t.scout.sanctionsBtnText}
               subtext={t.scout.sanctionsBtnSub}
               icon={<ShieldAlert className="w-4 h-4 text-black" />}
-              minHeight={52}
-              onClick={() => setIsSanctionsDialogOpen(true)}
+              minHeight={48}
+              onClick={() => {
+                const targetId =
+                  activeActionTab === 'GOALKEEPER'
+                    ? activeGoalkeeper?.id || activePlayer?.id || null
+                    : activePlayer?.id || activeGoalkeeper?.id || null;
+                setSanctionTargetPlayerId(targetId);
+                setIsSanctionsDialogOpen(true);
+              }}
+            />
+
+            <Button3D
+              variant="destructive"
+              text={t.scout.undoBtnText}
+              subtext={t.scout.undoBtnSub}
+              icon={<RotateCcw className="w-4 h-4" />}
+              minHeight={48}
+              onClick={onUndoLastAction}
+              disabled={!activeMatch.actionLog || activeMatch.actionLog.length === 0}
             />
           </div>
-        </div>
-      )}
-
-      {/* PANNELLO PULSANTI AZIONE (PORTIERI vs GIOCATORI) */}
-      {activePlayer && activeStats ? (
-        <div className="bg-[#F2F2F2] rounded-2xl p-3 border-2 border-neutral-300 shadow-md">
-          <div className="text-xs font-black uppercase text-neutral-800 mb-2 flex items-center justify-between">
-            <span>{t.scout.recordActionsFor} #{activePlayer.number} {activePlayer.name}:</span>
-            <span className="text-[11px] font-bold text-neutral-500">{t.scout.oneTouchRecord}</span>
-          </div>
-
-          {activePlayer.role === 'PORTIERE' ? (
-            /* Pulsanti specifici Portieri */
-            <div className="grid grid-cols-2 gap-3">
-              <Button3D
-                variant="success"
-                text={t.scout.saveAction}
-                subtext={t.scout.saveActionSub}
-                minHeight={56}
-                badge={activeStats.goalkeeper.parate}
-                onClick={() => onRecordAction('GK_PARATA', activePlayer.id, 0, 0)}
-              />
-
-              <Button3D
-                variant="destructive"
-                text={t.scout.concededAction}
-                subtext={t.scout.concededActionSub}
-                minHeight={56}
-                badge={activeStats.goalkeeper.golSubiti}
-                onClick={() => onRecordAction('GK_GOL_SUBITO', activePlayer.id, oppDeltas.home, oppDeltas.guest)}
-              />
-
-              <Button3D
-                variant="success"
-                text={t.scout.save7mAction}
-                subtext={t.scout.save7mActionSub}
-                minHeight={56}
-                badge={activeStats.goalkeeper.rigoriParati}
-                onClick={() => onRecordAction('GK_7M_PARATO', activePlayer.id, 0, 0)}
-              />
-
-              <Button3D
-                variant="destructive"
-                text={t.scout.conceded7mAction}
-                subtext={t.scout.conceded7mActionSub}
-                minHeight={56}
-                badge={activeStats.goalkeeper.rigoriSubiti}
-                onClick={() => onRecordAction('GK_7M_SUBITO', activePlayer.id, oppDeltas.home, oppDeltas.guest)}
-              />
-
-              <Button3D
-                variant="success"
-                text={t.scout.gkGoalAction}
-                subtext={t.scout.gkGoalActionSub}
-                minHeight={56}
-                badge={activeStats.goalkeeper.gol || 0}
-                onClick={() => onRecordAction('GK_GOL', activePlayer.id, ourDeltas.home, ourDeltas.guest)}
-              />
-
-              <Button3D
-                variant="primary"
-                text={t.scout.gkAssistAction}
-                subtext={t.scout.gkAssistActionSub}
-                minHeight={56}
-                badge={activeStats.goalkeeper.assist || 0}
-                onClick={() => onRecordAction('GK_ASSIST', activePlayer.id, 0, 0)}
-              />
-            </div>
-          ) : (
-            /* Pulsanti specifici Giocatori di Movimento */
-            <div className="space-y-3">
-              {/* Tiri e Gol */}
-              <div className="grid grid-cols-2 gap-3">
-                <Button3D
-                  variant="success"
-                  text={t.scout.goalAction}
-                  subtext={t.scout.goalActionSub}
-                  minHeight={56}
-                  badge={activeStats.field.gol}
-                  onClick={() => onRecordAction('FP_GOL', activePlayer.id, ourDeltas.home, ourDeltas.guest)}
-                />
-
-                <Button3D
-                  variant="secondary"
-                  text={t.scout.missedAction}
-                  subtext={t.scout.missedActionSub}
-                  minHeight={56}
-                  badge={activeStats.field.tiriFuori}
-                  onClick={() => onRecordAction('FP_TIRO_FUORI', activePlayer.id, 0, 0)}
-                />
-              </div>
-
-              {/* Rigori 7 metri */}
-              <div className="grid grid-cols-2 gap-3">
-                <Button3D
-                  variant="success"
-                  text={t.scout.goal7mAction}
-                  subtext={t.scout.goal7mActionSub}
-                  minHeight={54}
-                  badge={activeStats.field.rigoriGol}
-                  onClick={() => onRecordAction('FP_7M_GOL', activePlayer.id, ourDeltas.home, ourDeltas.guest)}
-                />
-
-                <Button3D
-                  variant="secondary"
-                  text={t.scout.missed7mAction}
-                  subtext={t.scout.missed7mActionSub}
-                  minHeight={54}
-                  badge={activeStats.field.rigoriPersi}
-                  onClick={() => onRecordAction('FP_7M_PERSO', activePlayer.id, 0, 0)}
-                />
-              </div>
-
-              {/* Assist e Palle Perse */}
-              <div className="grid grid-cols-3 gap-2">
-                <Button3D
-                  variant="primary"
-                  text={t.scout.assistAction}
-                  subtext={t.scout.assistActionSub}
-                  minHeight={52}
-                  badge={activeStats.field.assist}
-                  onClick={() => onRecordAction('FP_ASSIST', activePlayer.id, 0, 0)}
-                />
-
-                <Button3D
-                  variant="destructive"
-                  text={t.scout.lostPassAction}
-                  subtext={t.scout.lostPassActionSub}
-                  minHeight={52}
-                  badge={activeStats.field.passaggiPersi}
-                  onClick={() => onRecordAction('FP_PASSAGGIO_PERSO', activePlayer.id, 0, 0)}
-                />
-
-                <Button3D
-                  variant="destructive"
-                  text={t.scout.lostCatchAction}
-                  subtext={t.scout.lostCatchActionSub}
-                  minHeight={52}
-                  badge={activeStats.field.passaggiPersiRicezione}
-                  onClick={() => onRecordAction('FP_RICEZIONE_PERSA', activePlayer.id, 0, 0)}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-      ) : null}
-
-      {/* Pulsante Annulla (Undo) e Ultima Azione Registrata */}
-      <div className="bg-[#F2F2F2] rounded-2xl p-3 border-2 border-neutral-300 shadow-sm flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <span className="text-[10px] font-black uppercase text-neutral-500 block">
-            {t.scout.lastActionRecorded}:
-          </span>
-          {activeMatch.actionLog && activeMatch.actionLog.length > 0 ? (
-            <p className="text-xs font-bold text-neutral-900 truncate">
-              {activeMatch.actionLog[activeMatch.actionLog.length - 1].label}
-            </p>
-          ) : (
-            <p className="text-xs italic text-neutral-500">{t.scout.noActionRecordedYet}</p>
-          )}
-        </div>
-
-        <div className="w-36 flex-shrink-0">
-          <Button3D
-            variant="destructive"
-            text={t.scout.undoBtnText}
-            subtext={t.scout.undoBtnSub}
-            icon={<RotateCcw className="w-4 h-4" />}
-            minHeight={48}
-            onClick={onUndoLastAction}
-            disabled={!activeMatch.actionLog || activeMatch.actionLog.length === 0}
-          />
         </div>
       </div>
 
@@ -1305,23 +1370,17 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
         isOpen={isSanctionsDialogOpen}
         onClose={() => setIsSanctionsDialogOpen(false)}
         players={effectivePlayers}
-        selectedPlayerId={activePlayer?.id || null}
+        selectedPlayerId={
+          sanctionTargetPlayerId ||
+          (activeActionTab === 'GOALKEEPER' ? activeGoalkeeper?.id : activePlayer?.id) ||
+          activePlayer?.id ||
+          activeGoalkeeper?.id ||
+          null
+        }
         onAssignSanction={handleAssignSanction}
         playerSanctionsSummary={playerSanctionsSummary}
         officials={matchOfficials}
         clubInfo={clubInfo}
-      />
-
-      {/* Modale Rilevazione Azione -> Selezione Rosa / Dirigenti */}
-      <ActionAssignModal
-        isOpen={assignModal.isOpen}
-        onClose={() => setAssignModal((prev) => ({ ...prev, isOpen: false }))}
-        actionType={assignModal.actionType}
-        actionLabel={assignModal.actionLabel}
-        players={effectivePlayers}
-        officials={matchOfficials}
-        clubInfo={clubInfo}
-        onAssign={handleAssignFromModal}
       />
 
       {/* Modale Gestione Convocati Live */}
@@ -1342,7 +1401,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
         <MatchScheduleModal
           isOpen={isScheduleModalOpen}
           onClose={() => setIsScheduleModalOpen(false)}
-          initialTab={scheduleModalTab}
+          initialTab="LIST"
           matches={matches}
           activeMatchId={activeMatch.id}
           categories={categories}
@@ -1393,6 +1452,25 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
           }}
         />
       )}
+      {/* Form Selezione Giocatore per Azioni in Campo */}
+      <FieldActionPlayerModal
+        isOpen={pendingFieldAction !== null}
+        onClose={() => setPendingFieldAction(null)}
+        actionMeta={pendingFieldAction}
+        fieldPlayers={convocatedFieldPlayers}
+        matchStats={activeMatch.stats}
+        initialPlayerId={activePlayer?.id || null}
+        onConfirm={(playerId) => {
+          if (!pendingFieldAction) return;
+          setSelectedPlayerId(playerId);
+          onRecordAction(
+            pendingFieldAction.actionType,
+            playerId,
+            pendingFieldAction.scoreHomeDelta,
+            pendingFieldAction.scoreGuestDelta
+          );
+        }}
+      />
     </div>
   );
 };

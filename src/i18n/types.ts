@@ -38,6 +38,8 @@ export interface Translations {
     error: string;
     warning: string;
     info: string;
+    buttonFallback: string;
+    details: string;
   };
   header: {
     officialSubtitle: string;
@@ -127,6 +129,27 @@ export interface Translations {
     extraGoalPointsLabel: string;
     totalMatchPointsLabel: string;
     under14RuleNotice: string;
+    u14PerPeriodResetBadge: string;
+    totalGoalsSumSlotLabel: string;
+    resetCurrentPeriodBtn: string;
+    resetPeriodConfirmMsg: string;
+    periodResetToast: string;
+    nextPeriodZeroBtn: string;
+    u14DetailsToggleTitle: string;
+    fieldPlayersDataTitle: string;
+    goalkeepersDataTitle: string;
+    goalkeepersCardSubtitle: string;
+    fieldPlayersCardSubtitle: string;
+    actionTabField: string;
+    actionTabGoalkeeper: string;
+    noGoalkeepersConvocated: string;
+    noFieldPlayersConvocated: string;
+    sanctionsDataTitle: string;
+    fieldActionFormTitle: string;
+    fieldActionFormSubtitle: string;
+    fieldActionSelectLabel: string;
+    fieldActionConfirmBtn: string;
+    fieldActionHint: string;
   };
   sanctions: {
     dialogTitle: string;
@@ -149,6 +172,10 @@ export interface Translations {
     officialRole: string;
     officialDesignation: string;
     officialActionLoggedNotice: string;
+    yellowShortTitle: string;
+    twoMinShortTitle: string;
+    redShortTitle: string;
+    blueShortTitle: string;
   };
   roster: {
     categoriesTitle: string;
@@ -305,6 +332,7 @@ export interface Translations {
     deleteMatchConfirmMsg: string;
     deleteDefinitiveBtn: string;
     switchHomeGuestBtn: string;
+    defaultLocalTeam: string;
   };
   backup: {
     pdfSectionTitle: string;
@@ -472,6 +500,7 @@ export interface Translations {
     periodBreakdownTitle: string;
     under14PdfSectionTitle: string;
     colPeriod: string;
+    totalGoalsSumCol: string;
   };
   club: {
     modalTitle: string;
@@ -507,6 +536,8 @@ export interface Translations {
     saveSuccessToast: string;
     badgeClubData: string;
     pdfHeaderNotice: string;
+    registeredClubFallback: string;
+    logoAltFallback: string;
   };
   convocati: {
     sectionTitle: string;
@@ -562,6 +593,7 @@ export interface Translations {
     noFilterResultsDesc: string;
   };
   schedule: {
+    openScheduleBtn: string;
     quickSelectBtn: string;
     calendarBtn: string;
     modalTitle: string;
@@ -588,6 +620,8 @@ export interface Translations {
     backToListBtn: string;
     createForDateBtn: string;
     allCategoriesOption: string;
+    prevMonthAria: string;
+    nextMonthAria: string;
   };
   manualReport: {
     modalTitle: string;
@@ -613,5 +647,8 @@ export interface Translations {
     saveAndDownloadPdfBtn: string;
     saveReportBtn: string;
     reportUpdatedToast: string;
+    resetPeriodBtn: string;
+    resetAllPeriodsBtn: string;
+    totalGoalsSumSlotTitle: string;
   };
 }

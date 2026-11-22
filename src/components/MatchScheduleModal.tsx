@@ -92,7 +92,7 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
 
   // Stato Form Nuova Partita in Calendario
   const [matchMode, setMatchMode] = useState<'CASA' | 'TRASFERTA'>('CASA');
-  const [newHomeTeam, setNewHomeTeam] = useState(clubInfo?.name || 'Squadra Locale');
+  const [newHomeTeam, setNewHomeTeam] = useState(clubInfo?.name || t.archive.defaultLocalTeam);
   const [newGuestTeam, setNewGuestTeam] = useState('');
   const [newCategoryId, setNewCategoryId] = useState(categories[0]?.id || '');
   const [newDate, setNewDate] = useState(todayIso);
@@ -222,7 +222,7 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
   const handleOpenNewForm = (prefillDate?: string) => {
     const defaultCatId = categories[0]?.id || '';
     setMatchMode('CASA');
-    setNewHomeTeam(clubInfo?.name || 'Squadra Locale');
+    setNewHomeTeam(clubInfo?.name || t.archive.defaultLocalTeam);
     setNewGuestTeam('');
     setNewCategoryId(defaultCatId);
     setNewDate(prefillDate || selectedDate || todayIso);
@@ -397,7 +397,7 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
       aria-labelledby="match-schedule-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-2xl bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-2xl bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Header Navy */}
         <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -410,7 +410,7 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -636,20 +636,20 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
                   <button
                     type="button"
                     onClick={handlePrevMonth}
-                    aria-label="Prev"
-                    className="w-8 h-8 rounded-lg bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 flex items-center justify-center text-neutral-800 cursor-pointer"
+                    aria-label={t.schedule.prevMonthAria}
+                    className="w-11 h-11 rounded-lg bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 flex items-center justify-center text-neutral-800 cursor-pointer flex-shrink-0"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap justify-center">
                     <span className="text-sm font-black uppercase text-[#00008B]">
                       {monthTitle}
                     </span>
                     <button
                       type="button"
                       onClick={handleGoToday}
-                      className="px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[#00008B] border border-blue-200 text-[10px] font-black cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-[#00008B] border border-blue-200 text-[10px] font-black cursor-pointer"
                     >
                       {t.schedule.todayBtn}
                     </button>
@@ -658,8 +658,8 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
                   <button
                     type="button"
                     onClick={handleNextMonth}
-                    aria-label="Next"
-                    className="w-8 h-8 rounded-lg bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 flex items-center justify-center text-neutral-800 cursor-pointer"
+                    aria-label={t.schedule.nextMonthAria}
+                    className="w-11 h-11 rounded-lg bg-neutral-100 hover:bg-neutral-200 border border-neutral-300 flex items-center justify-center text-neutral-800 cursor-pointer flex-shrink-0"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -808,7 +808,7 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
                     type="button"
                     onClick={() => {
                       setMatchMode('CASA');
-                      setNewHomeTeam(clubInfo?.name || 'Squadra Locale');
+                      setNewHomeTeam(clubInfo?.name || t.archive.defaultLocalTeam);
                       setNewGuestTeam('');
                       setNewLocation(clubInfo?.gymnasium || '');
                     }}
@@ -823,7 +823,7 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
                     onClick={() => {
                       setMatchMode('TRASFERTA');
                       setNewHomeTeam('');
-                      setNewGuestTeam(clubInfo?.name || 'Squadra Locale');
+                      setNewGuestTeam(clubInfo?.name || t.archive.defaultLocalTeam);
                       setNewLocation('');
                     }}
                     className={`py-1.5 px-2 rounded-lg text-xs font-black cursor-pointer transition-all ${

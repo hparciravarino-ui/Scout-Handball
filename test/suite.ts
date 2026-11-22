@@ -10,18 +10,17 @@ import {
   calculateTeamTotals,
   createEmptyGoalkeeperStats,
   createEmptyFieldPlayerStats,
-  createEmptySanctionsStats,
   createEmptyPlayerStats,
   calculateScoreFromMatch,
   calculateAutoScoreFromMatch,
   getOurSide,
   getOpponentSide,
-  getScoreDeltas,
   getUnassignedOpponentGoals,
   isUnder14Category,
   getPeriodsCount,
   calculatePeriodScores,
   calculateUnder14Points,
+  sumPeriodScores,
   getMatchConvocatedPlayers,
   filterPlayersAdvanced,
   filterMatchesAdvanced,
@@ -36,7 +35,6 @@ import {
   hasPrototypePollution,
   MAX_IMPORT_SIZE_BYTES,
   sanitizeClubInfo,
-  DEFAULT_CLUB_INFO,
   wipeAllLocalData,
 } from '../src/utils/storage';
 import { isTargetAllowed } from '../src/utils/actionRules';
@@ -1617,7 +1615,51 @@ runTest('Backup JSON: preserva e sanitizza manualScoreOverride e manualPeriodSco
   });
 });
 
+// 44. Test Under 14: azzeramento singolo tempo (0-0) e calcolo automatico Somma Totale Gol
+runTest('Under 14: azzeramento tempo a 0-0 e slot Somma Totale Gol (1°T + 2°T + 3°T)', () => {
+  const periodMap = {
+    1: { home: 8, guest: 5 },
+    2: { home: 0, guest: 0 },
+    3: { home: 7, guest: 6 },
+  };
+  assert.deepStrictEqual(sumPeriodScores(periodMap, 3), { home: 15, guest: 11 });
+
+  const matchU14ManualPeriodsOnly: HandballMatch = {
+    id: 'm_u14_zero_period',
+    homeTeam: 'Rubiera U14',
+    guestTeam: 'Carpi U14',
+    categoryId: 'cat_u14',
+    date: '2026-11-22',
+    location: 'PalaBursi',
+    notes: '',
+    isAwayMatch: false,
+    scoreHome: 0,
+    scoreGuest: 0,
+    stats: {},
+    actionLog: [],
+    manualPeriodScores: {
+      1: { home: 8, guest: 5 },
+      2: { home: 0, guest: 0 }, // 2°T azzerato a 0-0
+      3: { home: 7, guest: 6 },
+    },
+    createdAt: 1,
+    updatedAt: 2,
+  };
+
+  // calculateScoreFromMatch deve sommare i 3 tempi anche senza manualScoreOverride
+  const totalScore = calculateScoreFromMatch(matchU14ManualPeriodsOnly);
+  assert.deepStrictEqual(totalScore, { home: 15, guest: 11 });
+
+  // Under 14 breakdown: T1 (1-0), T2 0-0 (0.5-0.5), T3 (1-0), Extra 15>11 (2-0) -> Totale 4.5 - 0.5
+  const u14 = calculateUnder14Points(matchU14ManualPeriodsOnly, null, 'Under 14');
+  assert.deepStrictEqual(u14.totalGoals, { home: 15, guest: 11 });
+  assert.deepStrictEqual(u14.periodPoints[2], { home: 0.5, guest: 0.5 });
+  assert.deepStrictEqual(u14.extraPoints, { home: 2.0, guest: 0.0 });
+  assert.deepStrictEqual(u14.totalMatchPoints, { home: 4.5, guest: 0.5 });
+});
+
 console.log(`\n=== TUTTI I ${passedTests} TEST COMPLETATI CON SUCCESSO! ===`);
+
 
 
 

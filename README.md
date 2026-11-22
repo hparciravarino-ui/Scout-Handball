@@ -5,9 +5,9 @@
 
 [![CI](https://github.com/scout-handball/scout-handball/actions/workflows/ci.yml/badge.svg)](https://github.com/scout-handball/scout-handball/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue?logo=typescript)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.x-blue?logo=typescript)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19.x-61dafb?logo=react)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-6.x-646CFF?logo=vite)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?logo=vite)](https://vitejs.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-4.x-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
 
 ---
@@ -86,10 +86,10 @@
 ## 🛠️ Stack Tecnologico
 
 - **Framework:** React 19 (Hooks, Context, Functional Components)
-- **Linguaggio:** TypeScript 5.x (Strict typing, zero `any` non tipizzati)
+- **Linguaggio:** TypeScript 7.x (Strict typing, zero `any` non tipizzati)
 - **Bundler & Dev Server:** Vite 8.x / Rollup (Build ultra-rapida ESM)
 - **Styling:** Tailwind CSS 4.x (Utility-first, design tokens federazione #00008B, tricolore)
-- **Icone:** Lucide React
+- **Icone:** Lucide React + Suite SVG personalizzata (`HandballIcons`)
 - **Motore PDF:** jsPDF + jspdf-autotable (rendering vettoriale A4 Landscape)
 - **Test Runner:** Node.js native test runner + `tsx`
 
@@ -103,18 +103,27 @@
 │       └── ci.yml                     # Pipeline GitHub Actions (lint, test, build)
 ├── src/
 │   ├── components/
-│   │   ├── ArchiveScreen.tsx          # Gestione archivio, schede dirigenti/atleti, tempi e PDF
-│   │   ├── BackupScreen.tsx           # Import/Export JSON e conformità GDPR
+│   │   ├── ArchiveScreen.tsx          # Gestione archivio, filtri avanzati, schede, tempi e PDF
+│   │   ├── BackupScreen.tsx           # Import/Export JSON, backup emergenza e conformità GDPR
 │   │   ├── BottomNav.tsx              # Barra di navigazione mobile
 │   │   ├── Button3D.tsx               # Pulsante tattile 3D anti-misclick
 │   │   ├── ClubInfoModal.tsx          # Anagrafica Società (Denominazione, Sede, Palazzetto, Logo)
-│   │   ├── Header.tsx                 # Intestazione con fascia tricolore e selettore lingua
+│   │   ├── ConvocatiModal.tsx         # Gestione convocati partita con ricerca e spunta multipla
+│   │   ├── HandballIcons.tsx          # Suite di icone SVG stilizzate per azioni e cartellini
+│   │   ├── Header.tsx                 # Intestazione con fascia tricolore, club e selettore lingua
+│   │   ├── ManualReportEditModal.tsx  # Modale modifica manuale risultato, tempi e referto
+│   │   ├── MatchScheduleModal.tsx     # Selezione live partite da giocare e vista calendario
+│   │   ├── OfflineIndicator.tsx       # Banner di stato connettività PWA offline/online
 │   │   ├── PrivacySecurityModal.tsx   # Informativa trasparente GDPR e sicurezza
+│   │   ├── PWAInstallButton.tsx       # Pulsante installazione PWA e guida iOS
 │   │   ├── RosterScreen.tsx           # Gestione categorie, atleti rosa e dirigenti A/B/C/D
 │   │   ├── SanctionsDialog.tsx        # Finestra sanzioni disciplinari IHF (Atleti e Dirigenti)
-│   │   └── ScoutLiveScreen.tsx        # Schermata di rilevazione live con selettore tempi
+│   │   └── ScoutLiveScreen.tsx        # Schermata di rilevazione live con selettore tempi U14
 │   ├── constants/
 │   │   └── appInfo.ts                 # Metadati, versione 1.3.0, anno sviluppo 2026
+│   ├── hooks/
+│   │   ├── useOnlineStatus.ts         # Hook monitoraggio stato rete browser (online/offline)
+│   │   └── usePWAInstall.ts           # Hook gestione prompt installazione PWA e iOS standalone
 │   ├── i18n/
 │   │   ├── types.ts                   # Interfaccia Translations tipizzata
 │   │   ├── it.ts                      # Dizionario Italiano ufficiale
@@ -132,7 +141,7 @@
 │   ├── index.css                      # Stili Tailwind globali
 │   └── main.tsx                       # Entry point React con I18nProvider
 ├── test/
-│   └── suite.ts                       # Suite di test automatizzati (37 test vincolanti)
+│   └── suite.ts                       # Suite di test automatizzati (47 test vincolanti)
 ├── LICENSE                            # Licenza Apache-2.0
 ├── SECURITY.md                        # Policy di sicurezza e perimetro sandbox
 ├── CONTRIBUTING.md                    # Linee guida per contributi e pull request
@@ -188,7 +197,7 @@ npm run dev
 ## 🧪 Esecuzione della Suite di Test
 
 ```bash
-# Esegui tutti i test automatizzati della suite (37 test)
+# Esegui tutti i test automatizzati della suite (47 test)
 npm test
 
 # Esegui il controllo dei tipi e sintassi TypeScript

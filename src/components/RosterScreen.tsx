@@ -308,7 +308,7 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
     <div className="pb-24 pt-2 px-3 max-w-2xl mx-auto space-y-4">
       {/* Banner Associazione Società */}
       <div className="bg-[#00008B] text-white rounded-2xl p-3.5 shadow-md border-2 border-blue-900 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <div className="w-11 h-11 rounded-xl bg-white text-[#00008B] p-1 flex items-center justify-center font-black flex-shrink-0 shadow">
             {clubInfo?.logoUrl ? (
               <img src={clubInfo.logoUrl} alt={clubInfo.name} className="w-full h-full object-contain" />
@@ -316,10 +316,10 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
               <Building2 className="w-6 h-6 text-[#00008B]" />
             )}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[10px] font-black uppercase text-amber-300 bg-blue-900/80 px-2 py-0.5 rounded-full border border-amber-400/30">
-                {t.roster.clubRosterHeader || 'Rosa & Categorie della Società'}
+                {t.roster.clubRosterHeader}
               </span>
               {clubInfo?.codeFIGH && (
                 <span className="text-[10px] font-bold text-neutral-200">
@@ -327,11 +327,11 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
                 </span>
               )}
             </div>
-            <h2 className="text-base font-black text-white mt-0.5">
+            <h2 className="text-base font-black text-white mt-0.5 break-words">
               {clubInfo?.name || t.common.appName}
             </h2>
             <p className="text-[11px] text-blue-100 font-medium leading-tight mt-0.5">
-              {t.roster.clubRosterNotice || 'Gli atleti e i dirigenti di questa rosa sono associati alla tua Società per tutte le gare in Casa e in Trasferta.'}
+              {t.roster.clubRosterNotice}
             </p>
           </div>
         </div>
@@ -349,7 +349,7 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
           <button
             type="button"
             onClick={openNewCategoryModal}
-            className="text-xs font-bold text-[#00008B] hover:underline flex items-center gap-1 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-2 text-xs font-bold text-[#00008B] hover:underline flex items-center gap-1 cursor-pointer"
           >
             <FolderPlus className="w-4 h-4" /> {t.roster.newCategoryBtn}
           </button>
@@ -365,7 +365,7 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
               <div
                 key={cat.id}
                 className={`
-                  flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 transition-all cursor-pointer
+                  flex-shrink-0 flex items-center gap-1 pl-3 pr-1 py-0.5 rounded-xl border-2 transition-all cursor-pointer
                   ${
                     isSelected
                       ? 'bg-[#00008B] text-white border-blue-900 shadow-md'
@@ -387,25 +387,27 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
                 <button
                   type="button"
                   title={t.common.edit}
+                  aria-label={`${t.common.edit} ${cat.name}`}
                   onClick={(e) => {
                     e.stopPropagation();
                     openEditCategoryModal(cat);
                   }}
-                  className="p-1 hover:text-amber-300 ml-1 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:text-amber-300 cursor-pointer"
                 >
-                  <Edit2 className="w-3 h-3" />
+                  <Edit2 className="w-3.5 h-3.5" />
                 </button>
                 {categories.length > 1 && (
                   <button
                     type="button"
                     title={t.common.delete}
+                    aria-label={`${t.common.delete} ${cat.name}`}
                     onClick={(e) => {
                       e.stopPropagation();
                       confirmDeleteCategory(cat);
                     }}
-                    className="p-1 hover:text-red-400 cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center hover:text-red-400 cursor-pointer"
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -532,9 +534,9 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
 
       {/* Sezione Rosa Giocatori per la categoria attiva */}
       <div className="bg-[#F2F2F2] rounded-2xl p-3 border-2 border-neutral-300 shadow-md space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-neutral-300">
-          <div>
-            <h3 className="text-sm font-black uppercase text-neutral-900">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-300">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-black uppercase text-neutral-900 break-words">
               {t.roster.categoryRosterTitle}:{' '}
               <span className="text-[#00008B]">
                 {categories.find((c) => c.id === selectedCategoryId)?.name || ''}
@@ -545,7 +547,7 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
             </p>
           </div>
 
-          <div className="w-36">
+          <div className="w-36 flex-shrink-0">
             <Button3D
               variant="primary"
               text={t.roster.newAthleteBtn}
@@ -614,7 +616,7 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
                 <option value="NAME">{t.filters.sortNameAsc}</option>
               </select>
 
-              {hasActiveRosterFilter && (
+              {hasActiveRosterFilter && filteredPlayers.length > 0 && (
                 <button
                   type="button"
                   onClick={resetRosterFilters}
@@ -659,26 +661,26 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
               {goalkeepers.map((gk) => (
                 <div
                   key={gk.id}
-                  className="bg-white p-2.5 rounded-xl border border-neutral-300 shadow-sm flex items-center justify-between"
+                  className="bg-white p-2.5 rounded-xl border border-neutral-300 shadow-sm flex items-center justify-between gap-2"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-black text-base shadow">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-black text-base shadow flex-shrink-0">
                       #{gk.number}
                     </div>
-                    <div>
-                      <div className="font-bold text-neutral-900 text-sm">{gk.name}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-neutral-900 text-sm truncate">{gk.name}</div>
                       <div className="text-[11px] text-neutral-500 font-medium">
                         {t.common.role}: <strong className="text-emerald-700">{t.common.goalkeeper}</strong>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
                     <button
                       type="button"
                       onClick={() => openEditPlayerModal(gk)}
                       aria-label={t.common.edit}
-                      className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 cursor-pointer transition-colors"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 cursor-pointer transition-colors"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
@@ -686,7 +688,7 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
                       type="button"
                       onClick={() => confirmDeletePlayer(gk)}
                       aria-label={t.common.delete}
-                      className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer transition-colors"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -714,26 +716,26 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
               {fieldPlayers.map((fp) => (
                 <div
                   key={fp.id}
-                  className="bg-white p-2.5 rounded-xl border border-neutral-300 shadow-sm flex items-center justify-between"
+                  className="bg-white p-2.5 rounded-xl border border-neutral-300 shadow-sm flex items-center justify-between gap-2"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-[#00008B] text-white flex items-center justify-center font-black text-base shadow">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="w-10 h-10 rounded-lg bg-[#00008B] text-white flex items-center justify-center font-black text-base shadow flex-shrink-0">
                       #{fp.number}
                     </div>
-                    <div>
-                      <div className="font-bold text-neutral-900 text-sm">{fp.name}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-neutral-900 text-sm truncate">{fp.name}</div>
                       <div className="text-[11px] text-neutral-500 font-medium">
                         {t.common.role}: <strong className="text-blue-900">{t.common.fieldPlayer}</strong>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
                     <button
                       type="button"
                       onClick={() => openEditPlayerModal(fp)}
                       aria-label={t.common.edit}
-                      className="p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 cursor-pointer transition-colors"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 cursor-pointer transition-colors"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
@@ -741,7 +743,7 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
                       type="button"
                       onClick={() => confirmDeletePlayer(fp)}
                       aria-label={t.common.delete}
-                      className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer transition-colors"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -771,7 +773,8 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setIsPlayerModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
+                aria-label={t.common.close}
+                className="w-11 h-11 flex items-center justify-center p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -905,7 +908,8 @@ export const RosterScreen: React.FC<RosterScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCategoryModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
+                aria-label={t.common.close}
+                className="w-11 h-11 flex items-center justify-center p-1 rounded-lg hover:bg-white/20 text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

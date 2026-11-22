@@ -134,7 +134,7 @@ export const ClubInfoModal: React.FC<ClubInfoModalProps> = ({
       aria-labelledby="club-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in"
     >
-      <div className="w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Intestazione Modale Navy Federale con Tricolore */}
         <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-2.5">
@@ -155,7 +155,7 @@ export const ClubInfoModal: React.FC<ClubInfoModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer flex-shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -186,7 +186,7 @@ export const ClubInfoModal: React.FC<ClubInfoModalProps> = ({
                 {logoPreview ? (
                   <img
                     src={logoPreview}
-                    alt={formData.name || 'Logo Club'}
+                    alt={formData.name || t.club.logoAltFallback}
                     className="max-w-full max-h-full object-contain"
                   />
                 ) : (

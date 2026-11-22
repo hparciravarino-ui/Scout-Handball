@@ -35,7 +35,6 @@ import {
 } from 'lucide-react';
 import { APP_METADATA } from '../constants/appInfo';
 import { useI18n } from '../i18n';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface BackupScreenProps {
   currentDatabase: AppDatabase;
@@ -211,7 +210,7 @@ export const BackupScreen: React.FC<BackupScreenProps> = ({
       console.error('Errore generazione PDF:', err);
       setStatusMessage({
         type: 'error',
-        text: t.backup.pdfExportError || 'Errore durante la generazione del referto PDF.',
+        text: t.backup.pdfExportError,
       });
     }
   };
@@ -272,12 +271,9 @@ export const BackupScreen: React.FC<BackupScreenProps> = ({
 
   return (
     <div className="pb-24 pt-2 px-3 max-w-2xl mx-auto space-y-4">
-      {/* Banner Installazione PWA */}
-      <PWAInstallButton variant="card" />
-
       {/* Scheda Anagrafica Club / Società */}
       <div className="bg-[#F2F2F2] rounded-2xl p-4 border-2 border-neutral-300 shadow-md flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-3 w-full sm:w-auto">
+        <div className="flex items-center gap-3 w-full sm:w-auto min-w-0 sm:flex-1">
           <div className="w-12 h-12 rounded-xl bg-white border-2 border-neutral-300 shadow-inner flex items-center justify-center p-1 overflow-hidden flex-shrink-0">
             {currentDatabase.clubInfo?.logoUrl ? (
               <img
@@ -309,7 +305,7 @@ export const BackupScreen: React.FC<BackupScreenProps> = ({
             <button
               type="button"
               onClick={onOpenClubModal}
-              className="w-full sm:w-auto px-4 py-2 rounded-xl bg-[#00008B] hover:bg-blue-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-[#00008B] hover:bg-blue-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition-all cursor-pointer"
             >
               <Building2 className="w-4 h-4 text-amber-300" />
               <span>{t.header.clubBtn}</span>
@@ -516,9 +512,9 @@ export const BackupScreen: React.FC<BackupScreenProps> = ({
                 key={copy.key}
                 className="bg-white p-3 rounded-xl border border-neutral-300 flex items-center justify-between gap-2 text-xs"
               >
-                <div>
+                <div className="min-w-0 flex-1">
                   <span className="font-bold text-neutral-900 block">{copy.dateFormatted}</span>
-                  <span className="text-[11px] text-neutral-500 font-medium">
+                  <span className="text-[11px] text-neutral-500 font-medium block truncate">
                     {(copy.sizeBytes / 1024).toFixed(1)} KB • {copy.key}
                   </span>
                 </div>
@@ -526,16 +522,18 @@ export const BackupScreen: React.FC<BackupScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDownloadEmergencyCopy(copy)}
-                    className="p-2 rounded-lg bg-[#00008B] text-white hover:bg-blue-900 transition-colors cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-[#00008B] text-white hover:bg-blue-900 transition-colors cursor-pointer"
                     title={t.backup.downloadEmergencyBackupBtn}
+                    aria-label={t.backup.downloadEmergencyBackupBtn}
                   >
                     <Download className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteEmergencyCopy(copy.key)}
-                    className="p-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 transition-colors cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 transition-colors cursor-pointer"
                     title={t.backup.deleteEmergencyBackupBtn}
+                    aria-label={t.backup.deleteEmergencyBackupBtn}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

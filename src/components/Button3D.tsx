@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { useI18n } from '../i18n';
 
 export type Button3DVariant =
   | 'primary'
@@ -56,6 +57,7 @@ export const Button3D: React.FC<Button3DProps> = ({
   subtextStyle,
   style,
 }) => {
+  const { t } = useI18n();
   const [isPressed, setIsPressed] = useState(false);
 
   // Variant color definitions: base face, lip, text, inner light highlight
@@ -168,7 +170,7 @@ export const Button3D: React.FC<Button3DProps> = ({
         type={type}
         role="button"
         data-testid={testTag}
-        aria-label={ariaLabel || text || 'Pulsante'}
+        aria-label={ariaLabel || text || t.common.buttonFallback}
         disabled={disabled}
         onClick={onClick}
         onPointerDown={handlePointerDown}
@@ -220,13 +222,13 @@ export const Button3D: React.FC<Button3DProps> = ({
         />
 
         {/* Contenuto del pulsante */}
-        <span className="relative z-10 flex items-center justify-center gap-2 w-full font-semibold tracking-wide">
+        <span className="relative z-10 flex items-center justify-center gap-2 w-full min-w-0 font-semibold tracking-wide">
           {icon && <span className="flex-shrink-0 text-current flex items-center">{icon}</span>}
-          <span className="flex flex-col items-center justify-center leading-tight">
+          <span className="flex flex-col items-center justify-center leading-tight min-w-0 flex-1">
             {text && (
               <span
                 style={textStyle}
-                className={`${textClassName || 'text-sm md:text-base'} font-bold truncate max-w-full`}
+                className={`${textClassName || 'text-sm md:text-base'} font-bold max-w-full whitespace-normal break-words`}
               >
                 {text}
               </span>
@@ -234,7 +236,7 @@ export const Button3D: React.FC<Button3DProps> = ({
             {subtext && (
               <span
                 style={subtextStyle}
-                className="text-[11px] opacity-90 font-medium"
+                className="text-[11px] opacity-90 font-medium max-w-full whitespace-normal break-words"
               >
                 {subtext}
               </span>
@@ -242,7 +244,7 @@ export const Button3D: React.FC<Button3DProps> = ({
             {children}
           </span>
           {badge !== undefined && badge !== null && (
-            <span className="ml-auto inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 text-xs font-black rounded-full bg-white text-neutral-900 shadow-sm">
+            <span className="ml-auto flex-shrink-0 inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 text-xs font-black rounded-full bg-white text-neutral-900 shadow-sm">
               {badge}
             </span>
           )}

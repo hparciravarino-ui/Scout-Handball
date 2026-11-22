@@ -222,12 +222,12 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
           </div>
 
           {/* Azioni Rapide Bulk */}
-          <div className="flex items-center justify-between gap-2 pt-1 border-t border-neutral-200">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-neutral-200">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleSelectAllVisible}
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-black flex items-center gap-1 cursor-pointer transition-colors"
+                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-black flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <CheckSquare className="w-3.5 h-3.5" />
                 <span>{t.convocati.selectAllBtn}</span>
@@ -235,7 +235,7 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
               <button
                 type="button"
                 onClick={handleDeselectAllVisible}
-                className="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-300 text-[11px] font-black flex items-center gap-1 cursor-pointer transition-colors"
+                className="min-h-[44px] px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-300 text-[11px] font-black flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <Square className="w-3.5 h-3.5" />
                 <span>{t.convocati.deselectAllBtn}</span>
@@ -399,11 +399,11 @@ export const ConvocatiModal: React.FC<ConvocatiModalProps> = ({
       aria-labelledby="convocati-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
     >
-      <div className="relative w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-lg bg-[#F2F2F2] rounded-2xl shadow-2xl border-2 border-[#00008B] overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Header */}
-        <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between">
-          <div>
-            <span className="text-[10px] font-black uppercase text-amber-300 tracking-wider block">
+        <div className="bg-[#00008B] text-white px-4 py-3 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-black uppercase text-amber-300 tracking-wider block truncate">
               {categoryName} • {match.homeTeam} vs {match.guestTeam}
             </span>
             <h3 id="convocati-modal-title" className="text-base font-black uppercase tracking-wide">
@@ -414,7 +414,7 @@ export const ConvocatiModal: React.FC<ConvocatiModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t.common.close}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer flex-shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -461,7 +461,7 @@ export const ConvocatiModal: React.FC<ConvocatiModalProps> = ({
               if (next.length > 0 && errorMsg) setErrorMsg(null);
             }}
             match={match}
-            maxHeightClass="max-h-[45vh]"
+            maxHeightClass="max-h-[45dvh]"
           />
         </div>
 
