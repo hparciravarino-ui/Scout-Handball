@@ -770,7 +770,7 @@ export default function App() {
     setAsActive?: boolean;
   }) => {
     const categoryPlayers = database.players.filter((p) => p.categoryId === data.categoryId);
-    if (categoryPlayers.length === 0) {
+    if (database.players.length === 0) {
       showToast('warning', t.archive.errorNoAthletesInCategory);
       return { success: false, error: t.archive.errorNoAthletesInCategory };
     }
@@ -778,7 +778,7 @@ export default function App() {
     const cleanConvocated =
       data.convocatedPlayerIds !== undefined
         ? Array.from(new Set(data.convocatedPlayerIds)).filter((id) =>
-            categoryPlayers.some((p) => p.id === id)
+            database.players.some((p) => p.id === id)
           )
         : undefined;
 
@@ -787,9 +787,14 @@ export default function App() {
       return { success: false, error: t.convocati.errorMinOnePlayer };
     }
 
+    if (cleanConvocated === undefined && categoryPlayers.length === 0) {
+      showToast('warning', t.archive.errorNoAthletesInCategory);
+      return { success: false, error: t.archive.errorNoAthletesInCategory };
+    }
+
     const activeCategoryPlayers =
       cleanConvocated !== undefined
-        ? categoryPlayers.filter((p) => cleanConvocated.includes(p.id))
+        ? database.players.filter((p) => cleanConvocated.includes(p.id))
         : categoryPlayers;
 
     const initialStats: Record<string, PlayerMatchStats> = {};
@@ -844,12 +849,11 @@ export default function App() {
         if (matchIndex === -1) return prev;
 
         const targetMatch = prev.matches[matchIndex];
-        const categoryPlayers = prev.players.filter((p) => p.categoryId === targetMatch.categoryId);
-        const categoryPlayerMap = new Map<string, Player>(categoryPlayers.map((p) => [p.id, p]));
+        const allPlayerMap = new Map<string, Player>(prev.players.map((p) => [p.id, p]));
 
         const finalSet = new Set<string>();
         convocatedPlayerIds.forEach((id) => {
-          if (categoryPlayerMap.has(id)) {
+          if (allPlayerMap.has(id)) {
             finalSet.add(id);
           }
         });
@@ -859,7 +863,7 @@ export default function App() {
         Object.entries(targetMatch.stats || {}).forEach(([pId, pStats]) => {
           if (finalSet.has(pId) || hasRecordedPlayerActions(pStats)) {
             nextStats[pId] = pStats;
-            if (hasRecordedPlayerActions(pStats) && categoryPlayerMap.has(pId)) {
+            if (hasRecordedPlayerActions(pStats) && allPlayerMap.has(pId)) {
               finalSet.add(pId);
             }
           }
@@ -868,7 +872,7 @@ export default function App() {
         // Inizializza statistiche vuote per i nuovi convocati aggiunti
         finalSet.forEach((pId) => {
           if (!nextStats[pId]) {
-            const pObj = categoryPlayerMap.get(pId);
+            const pObj = allPlayerMap.get(pId);
             if (pObj) {
               nextStats[pId] = createEmptyPlayerStats(pObj.id, pObj.role, pObj.name, pObj.number);
             }

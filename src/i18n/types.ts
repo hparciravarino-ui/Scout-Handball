@@ -197,7 +197,9 @@ export interface Translations {
     roleLabel: string;
     categorySelectLabel: string;
     confirmAthleteBtn: string;
+    saveAndAddAnotherBtn: string;
     saveAthleteChangesBtn: string;
+    quickCategorySwitchHint: string;
     modalNewCategoryTitle: string;
     modalEditCategoryTitle: string;
     categoryNameLabel: string;

@@ -9,6 +9,7 @@ import {
   HandballMatch,
   PlayerRole,
   ClubInfo,
+  Category,
 } from '../types/scout';
 import {
   filterPlayersAdvanced,
@@ -31,6 +32,8 @@ import { useI18n } from '../i18n';
 
 interface ConvocatiChecklistPanelProps {
   categoryPlayers: Player[];
+  categories?: Category[];
+  defaultCategoryId?: string;
   selectedIds: string[];
   onChangeSelectedIds: (nextIds: string[]) => void;
   match?: HandballMatch | null;
@@ -39,6 +42,8 @@ interface ConvocatiChecklistPanelProps {
 
 export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = ({
   categoryPlayers,
+  categories = [],
+  defaultCategoryId,
   selectedIds,
   onChangeSelectedIds,
   match,
@@ -47,9 +52,15 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
   const { t } = useI18n();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [roleFilter, setRoleFilter] = useState<'ALL' | PlayerRole>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'SELECTED' | 'UNSELECTED'>('ALL');
   const [sortBy, setSortBy] = useState<'NUMBER' | 'NAME'>('NUMBER');
+
+  const categoryNameMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories]
+  );
 
   // Set di giocatori bloccati perché hanno già azioni registrate nella partita
   const lockedIds = useMemo(() => {
@@ -65,15 +76,20 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  const categoryFilteredPlayers = useMemo(() => {
+    if (categoryFilter === 'ALL') return categoryPlayers;
+    return categoryPlayers.filter((p) => p.categoryId === categoryFilter);
+  }, [categoryPlayers, categoryFilter]);
+
   const visiblePlayers = useMemo(() => {
-    return filterPlayersAdvanced(categoryPlayers, {
+    return filterPlayersAdvanced(categoryFilteredPlayers, {
       search: searchQuery,
       role: roleFilter,
       selectionStatus: statusFilter,
       selectedIds: selectedSet,
       sortBy,
     });
-  }, [categoryPlayers, searchQuery, roleFilter, statusFilter, selectedSet, sortBy]);
+  }, [categoryFilteredPlayers, searchQuery, roleFilter, statusFilter, selectedSet, sortBy]);
 
   const selectedGkCount = useMemo(
     () => categoryPlayers.filter((p) => p.role === 'PORTIERE' && selectedSet.has(p.id)).length,
@@ -87,6 +103,7 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
 
   const hasActiveFilter =
     searchQuery.trim().length > 0 ||
+    categoryFilter !== 'ALL' ||
     roleFilter !== 'ALL' ||
     statusFilter !== 'ALL' ||
     sortBy !== 'NUMBER';
@@ -117,6 +134,7 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
 
   const handleResetFilters = () => {
     setSearchQuery('');
+    setCategoryFilter('ALL');
     setRoleFilter('ALL');
     setStatusFilter('ALL');
     setSortBy('NUMBER');
@@ -174,12 +192,29 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {/* Filtro Categoria (quando presenti più categorie) */}
+            {categories.length > 1 && (
+              <select
+                aria-label={t.filters.categoryFilterLabel}
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-9 px-2 bg-white border border-neutral-300 rounded-lg text-[11px] font-bold text-neutral-800 focus:border-[#00008B] focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">{t.filters.allCategories}</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
             {/* Filtro Ruolo */}
             <select
               aria-label={t.filters.roleFilterLabel}
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as 'ALL' | PlayerRole)}
-              className="h-8 px-2 bg-white border border-neutral-300 rounded-lg text-[11px] font-bold text-neutral-800 focus:border-[#00008B] focus:outline-none cursor-pointer"
+              className="h-9 px-2 bg-white border border-neutral-300 rounded-lg text-[11px] font-bold text-neutral-800 focus:border-[#00008B] focus:outline-none cursor-pointer"
             >
               <option value="ALL">{t.filters.allRoles}</option>
               <option value="PORTIERE">{t.roster.goalkeepersTitle}</option>
@@ -191,7 +226,7 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
               aria-label={t.convocati.selectedCounter}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'SELECTED' | 'UNSELECTED')}
-              className="h-8 px-2 bg-white border border-neutral-300 rounded-lg text-[11px] font-bold text-neutral-800 focus:border-[#00008B] focus:outline-none cursor-pointer"
+              className="h-9 px-2 bg-white border border-neutral-300 rounded-lg text-[11px] font-bold text-neutral-800 focus:border-[#00008B] focus:outline-none cursor-pointer"
             >
               <option value="ALL">{t.convocati.statusAll}</option>
               <option value="SELECTED">{t.convocati.statusSelected}</option>
@@ -203,7 +238,7 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
               aria-label={t.filters.sortByLabel}
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'NUMBER' | 'NAME')}
-              className="h-8 px-2 bg-white border border-neutral-300 rounded-lg text-[11px] font-bold text-neutral-800 focus:border-[#00008B] focus:outline-none cursor-pointer"
+              className="h-9 px-2 bg-white border border-neutral-300 rounded-lg text-[11px] font-bold text-neutral-800 focus:border-[#00008B] focus:outline-none cursor-pointer"
             >
               <option value="NUMBER">{t.filters.sortNumberAsc}</option>
               <option value="NAME">{t.filters.sortNameAsc}</option>
@@ -303,13 +338,26 @@ export const ConvocatiChecklistPanel: React.FC<ConvocatiChecklistPanelProps> = (
                     <span className="font-bold text-neutral-900 text-xs sm:text-sm block truncate">
                       {player.name}
                     </span>
-                    <span
-                      className={`text-[10px] font-black uppercase ${
-                        isGk ? 'text-emerald-700' : 'text-blue-900'
-                      }`}
-                    >
-                      {isGk ? t.common.goalkeeper : t.common.fieldPlayer}
-                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={`text-[10px] font-black uppercase ${
+                          isGk ? 'text-emerald-700' : 'text-blue-900'
+                        }`}
+                      >
+                        {isGk ? t.common.goalkeeper : t.common.fieldPlayer}
+                      </span>
+                      {categories.length > 1 && categoryNameMap.has(player.categoryId) && (
+                        <span
+                          className={`text-[9px] font-black px-1.5 py-0.2 rounded-md ${
+                            defaultCategoryId && player.categoryId !== defaultCategoryId
+                              ? 'bg-amber-100 text-amber-950 border border-amber-300'
+                              : 'bg-neutral-200 text-neutral-700'
+                          }`}
+                        >
+                          {categoryNameMap.get(player.categoryId)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -337,6 +385,7 @@ interface ConvocatiModalProps {
   onClose: () => void;
   match: HandballMatch | null;
   players: Player[];
+  categories?: Category[];
   categoryName: string;
   clubInfo?: ClubInfo;
   onSave: (matchId: string, convocatedPlayerIds: string[]) => void;
@@ -347,6 +396,7 @@ export const ConvocatiModal: React.FC<ConvocatiModalProps> = ({
   onClose,
   match,
   players,
+  categories = [],
   categoryName,
   clubInfo,
   onSave,
@@ -355,36 +405,45 @@ export const ConvocatiModal: React.FC<ConvocatiModalProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const categoryPlayers = useMemo(() => {
+  const selectablePlayers = useMemo(() => {
     if (!match) return [];
-    return players
-      .filter((p) => p.categoryId === match.categoryId)
-      .sort((a, b) => a.number - b.number);
-  }, [players, match]);
+    const base =
+      categories.length > 0
+        ? players
+        : players.filter((p) => p.categoryId === match.categoryId);
+    return [...base].sort((a, b) => {
+      const aMatchCat = a.categoryId === match.categoryId ? 0 : 1;
+      const bMatchCat = b.categoryId === match.categoryId ? 0 : 1;
+      if (aMatchCat !== bMatchCat) return aMatchCat - bMatchCat;
+      return a.number - b.number;
+    });
+  }, [players, categories, match]);
 
   useEffect(() => {
     if (isOpen && match) {
       if (match.convocatedPlayerIds !== undefined) {
         const validSet = new Set(match.convocatedPlayerIds);
         // Assicura che eventuali giocatori con azioni già registrate risultino selezionati
-        categoryPlayers.forEach((p) => {
+        selectablePlayers.forEach((p) => {
           if (hasRecordedPlayerActions(match.stats?.[p.id])) {
             validSet.add(p.id);
           }
         });
         setSelectedIds(Array.from(validSet));
       } else {
-        // Legacy match senza lista: preseleziona tutta la categoria
-        setSelectedIds(categoryPlayers.map((p) => p.id));
+        // Legacy match senza lista: preseleziona tutta la categoria della partita
+        setSelectedIds(
+          players.filter((p) => p.categoryId === match.categoryId).map((p) => p.id)
+        );
       }
       setErrorMsg(null);
     }
-  }, [isOpen, match, categoryPlayers]);
+  }, [isOpen, match, selectablePlayers, players]);
 
   if (!isOpen || !match) return null;
 
   const handleConfirm = () => {
-    if (categoryPlayers.length > 0 && selectedIds.length === 0) {
+    if (selectablePlayers.length > 0 && selectedIds.length === 0) {
       setErrorMsg(t.convocati.errorMinOnePlayer);
       return;
     }
@@ -454,7 +513,9 @@ export const ConvocatiModal: React.FC<ConvocatiModalProps> = ({
           )}
 
           <ConvocatiChecklistPanel
-            categoryPlayers={categoryPlayers}
+            categoryPlayers={selectablePlayers}
+            categories={categories}
+            defaultCategoryId={match.categoryId}
             selectedIds={selectedIds}
             onChangeSelectedIds={(next) => {
               setSelectedIds(next);

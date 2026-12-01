@@ -665,7 +665,7 @@ export function getMatchConvocatedPlayers(
   }
 
   const convSet = new Set(match.convocatedPlayerIds);
-  return categoryPlayers
+  return players
     .filter((p) => convSet.has(p.id) || hasRecordedPlayerActions(match.stats?.[p.id]))
     .sort((a, b) => a.number - b.number);
 }

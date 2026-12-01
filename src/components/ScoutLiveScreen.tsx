@@ -236,9 +236,15 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
 
   // Lista atleti della categoria vs convocati effettivi per questa partita
   const categoryPlayers = players.filter((p) => p.categoryId === activeMatch.categoryId);
-  const categoryGoalkeepersCount = categoryPlayers.filter((p) => p.role === 'PORTIERE').length;
-  const categoryFieldPlayersCount = categoryPlayers.filter((p) => p.role === 'GIOCATORE').length;
+  const totalAvailableGoalkeepers = players.filter((p) => p.role === 'PORTIERE').length;
+  const totalAvailableFieldPlayers = players.filter((p) => p.role === 'GIOCATORE').length;
   const effectivePlayers = getMatchConvocatedPlayers(players, activeMatch);
+  const hasCrossCategoryConvocated = effectivePlayers.some(
+    (p) => p.categoryId !== activeMatch.categoryId
+  );
+  const convocatedDenominator = hasCrossCategoryConvocated
+    ? players.length
+    : categoryPlayers.length;
 
   // Portieri convocati e portiere attivo (Scheda Portieri unificata)
   const goalkeepers = effectivePlayers
@@ -396,7 +402,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
               >
                 <Users className="w-3 h-3" />
                 <span>
-                  {t.convocati.manageBtn} ({effectivePlayers.length}/{categoryPlayers.length})
+                  {t.convocati.manageBtn} ({effectivePlayers.length}/{convocatedDenominator})
                 </span>
               </button>
             )}
@@ -782,7 +788,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
               <div className="p-3 text-center text-xs text-neutral-600 font-bold bg-white rounded-xl border border-dashed border-emerald-300 space-y-2">
                 <p>{t.scout.noGoalkeepersConvocated}</p>
                 <div className="flex justify-center">
-                  {categoryGoalkeepersCount > 0 && onUpdateMatchConvocated ? (
+                  {totalAvailableGoalkeepers > 0 && onUpdateMatchConvocated ? (
                     <button
                       type="button"
                       onClick={() => setIsConvocatiModalOpen(true)}
@@ -1015,7 +1021,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
               <div className="p-3 text-center text-xs text-neutral-600 font-bold bg-white rounded-xl border border-dashed border-neutral-300 space-y-2">
                 <p>{t.scout.noFieldPlayersConvocated}</p>
                 <div className="flex justify-center">
-                  {categoryFieldPlayersCount > 0 && onUpdateMatchConvocated ? (
+                  {totalAvailableFieldPlayers > 0 && onUpdateMatchConvocated ? (
                     <button
                       type="button"
                       onClick={() => setIsConvocatiModalOpen(true)}
@@ -1390,6 +1396,7 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
           onClose={() => setIsConvocatiModalOpen(false)}
           match={activeMatch}
           players={players}
+          categories={categories}
           categoryName={categoryName}
           clubInfo={clubInfo}
           onSave={onUpdateMatchConvocated}

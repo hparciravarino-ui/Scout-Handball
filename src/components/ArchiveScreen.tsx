@@ -192,10 +192,13 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
   const currentMatch =
     filteredMatches.find((m) => m.id === selectedMatchId) || filteredMatches[0] || null;
 
-  const newMatchCategoryPlayers = React.useMemo(() => {
-    return players
-      .filter((p) => p.categoryId === newCategoryId)
-      .sort((a, b) => a.number - b.number);
+  const allPlayersForNewMatch = React.useMemo(() => {
+    return [...players].sort((a, b) => {
+      const aMatchCat = a.categoryId === newCategoryId ? 0 : 1;
+      const bMatchCat = b.categoryId === newCategoryId ? 0 : 1;
+      if (aMatchCat !== bMatchCat) return aMatchCat - bMatchCat;
+      return a.number - b.number;
+    });
   }, [players, newCategoryId]);
 
   // Funzione di esportazione e download del referto PDF
@@ -251,8 +254,7 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
       return;
     }
 
-    const categoryPlayers = players.filter((p) => p.categoryId === newCategoryId);
-    if (categoryPlayers.length === 0) {
+    if (players.length === 0) {
       setFormError(t.archive.errorNoAthletesInCategory);
       return;
     }
@@ -1374,9 +1376,11 @@ export const ArchiveScreen: React.FC<ArchiveScreenProps> = ({
                 />
               </div>
 
-              {/* Selezione Convocati con Caselle di Spunta e Ricerca */}
+              {/* Selezione Convocati da tutte le categorie con Caselle di Spunta e Ricerca */}
               <ConvocatiChecklistPanel
-                categoryPlayers={newMatchCategoryPlayers}
+                categoryPlayers={allPlayersForNewMatch}
+                categories={categories}
+                defaultCategoryId={newCategoryId}
                 selectedIds={selectedConvocatedIds}
                 onChangeSelectedIds={(nextIds) => {
                   setSelectedConvocatedIds(nextIds);

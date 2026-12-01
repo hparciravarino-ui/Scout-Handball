@@ -156,10 +156,13 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
     return matchesByDate[selectedDate] || [];
   }, [matchesByDate, selectedDate]);
 
-  const newMatchCategoryPlayers = useMemo(() => {
-    return players
-      .filter((p) => p.categoryId === newCategoryId)
-      .sort((a, b) => a.number - b.number);
+  const allPlayersForNewMatch = useMemo(() => {
+    return [...players].sort((a, b) => {
+      const aMatchCat = a.categoryId === newCategoryId ? 0 : 1;
+      const bMatchCat = b.categoryId === newCategoryId ? 0 : 1;
+      if (aMatchCat !== bMatchCat) return aMatchCat - bMatchCat;
+      return a.number - b.number;
+    });
   }, [players, newCategoryId]);
 
   // Griglia giorni del mese (settimana che inizia di Lunedì)
@@ -257,8 +260,7 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
       return;
     }
 
-    const catPlayers = players.filter((p) => p.categoryId === newCategoryId);
-    if (catPlayers.length === 0) {
+    if (players.length === 0) {
       setFormError(t.archive.errorNoAthletesInCategory);
       return;
     }
@@ -904,9 +906,11 @@ export const MatchScheduleModal: React.FC<MatchScheduleModalProps> = ({
                 </div>
               </div>
 
-              {/* Selezione Convocati */}
+              {/* Selezione Convocati da tutte le categorie */}
               <ConvocatiChecklistPanel
-                categoryPlayers={newMatchCategoryPlayers}
+                categoryPlayers={allPlayersForNewMatch}
+                categories={categories}
+                defaultCategoryId={newCategoryId}
                 selectedIds={selectedConvocatedIds}
                 onChangeSelectedIds={(nextIds) => {
                   setSelectedConvocatedIds(nextIds);
