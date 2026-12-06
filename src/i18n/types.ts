@@ -150,6 +150,19 @@ export interface Translations {
     fieldActionSelectLabel: string;
     fieldActionConfirmBtn: string;
     fieldActionHint: string;
+    editActionBtnTitle: string;
+    deleteActionBtnTitle: string;
+    deleteActionConfirmMsg: string;
+    deleteActionSuccessToast: string;
+    editActionSuccessToast: string;
+    editActionModalTitle: string;
+    editActionTypeLabel: string;
+    editActionRecipientLabel: string;
+    editActionPeriodLabel: string;
+    editActionSaveBtn: string;
+    opponentGoalUndoAction: string;
+    opponentTeamActionGroup: string;
+    benchOfficialsGroup: string;
   };
   sanctions: {
     dialogTitle: string;

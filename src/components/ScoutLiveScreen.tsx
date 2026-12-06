@@ -8,6 +8,7 @@ import {
   HandballMatch,
   Player,
   ActionType,
+  ActionLogEntry,
   SanctionType,
   OfficialLetter,
   Category,
@@ -25,6 +26,10 @@ import {
   FieldActionPlayerModal,
   PendingFieldActionMeta,
 } from './FieldActionPlayerModal';
+import {
+  EditActionLogModal,
+  EditActionLogPayload,
+} from './EditActionLogModal';
 import { generateScoutReportPdf } from '../utils/pdfExport';
 import {
   calculateGoalkeeperStats,
@@ -68,6 +73,8 @@ import {
   Calendar,
   Play,
   Edit,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
 
@@ -85,6 +92,8 @@ interface ScoutLiveScreenProps {
     officialLetter?: OfficialLetter
   ) => void;
   onUndoLastAction: () => void;
+  onDeleteActionLogEntry?: (entryId: string) => void;
+  onUpdateActionLogEntry?: (entryId: string, payload: EditActionLogPayload) => void;
   onSetCurrentPeriod?: (period: 1 | 2 | 3) => void;
   onResetPeriodScore?: (matchId: string, period: 1 | 2 | 3) => void;
   onUpdateMatchConvocated?: (matchId: string, convocatedPlayerIds: string[]) => void;
@@ -114,6 +123,8 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
   clubInfo,
   onRecordAction,
   onUndoLastAction,
+  onDeleteActionLogEntry,
+  onUpdateActionLogEntry,
   onSetCurrentPeriod,
   onResetPeriodScore,
   onUpdateMatchConvocated,
@@ -134,6 +145,8 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
   const [isManualReportModalOpen, setIsManualReportModalOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [pendingFieldAction, setPendingFieldAction] = useState<PendingFieldActionMeta | null>(null);
+  const [editingLogEntry, setEditingLogEntry] = useState<ActionLogEntry | null>(null);
+  const [confirmDeleteLogId, setConfirmDeleteLogId] = useState<string | null>(null);
   const [athleteSearch, setAthleteSearch] = useState('');
   const [showU14Details, setShowU14Details] = useState(false);
   const [confirmResetPeriod, setConfirmResetPeriod] = useState<1 | 2 | 3 | null>(null);
@@ -145,6 +158,8 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
     setSelectedGoalkeeperId(null);
     setSanctionTargetPlayerId(null);
     setPendingFieldAction(null);
+    setEditingLogEntry(null);
+    setConfirmDeleteLogId(null);
     setAthleteSearch('');
     setConfirmResetPeriod(null);
   }, [activeMatch?.id]);
@@ -1347,26 +1362,104 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
             </span>
           </div>
 
-          <div className="space-y-1.5 max-h-36 overflow-y-auto">
+          <div className="space-y-1.5 max-h-60 overflow-y-auto">
             {activeMatch.actionLog
               .slice(-6)
               .reverse()
-              .map((log) => (
-                <div
-                  key={log.id}
-                  className="flex items-center justify-between text-xs py-1 px-2 rounded-lg bg-white border border-neutral-200"
-                >
-                  <span className="font-bold text-neutral-800 truncate mr-2">
-                    {log.label}
-                  </span>
-                  <span className="text-[10px] text-neutral-500 flex-shrink-0">
-                    {new Date(log.timestamp).toLocaleTimeString(locale === 'it' ? 'it-IT' : 'en-US', {
-                      minute: '2-digit',
-                      second: '2-digit',
-                    })}
-                  </span>
-                </div>
-              ))}
+              .map((log) => {
+                const isConfirmingDelete = confirmDeleteLogId === log.id;
+                return (
+                  <div
+                    key={log.id}
+                    className={`rounded-lg border transition-colors ${
+                      isConfirmingDelete
+                        ? 'bg-red-50 border-red-300 p-2 space-y-2'
+                        : 'flex items-center justify-between gap-2 text-xs py-1 pl-2.5 pr-1 bg-white border-neutral-200 min-w-0'
+                    }`}
+                  >
+                    {isConfirmingDelete ? (
+                      <>
+                        <div className="min-w-0">
+                          <span className="block text-xs font-black text-red-900 truncate">
+                            {log.label}
+                          </span>
+                          <span className="block text-[11px] font-bold text-red-800">
+                            {t.scout.deleteActionConfirmMsg}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteLogId(null)}
+                            className="min-h-[44px] px-3 py-1 rounded-lg bg-white border border-neutral-300 text-neutral-800 text-xs font-bold cursor-pointer hover:bg-neutral-100"
+                          >
+                            {t.common.cancel}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteActionLogEntry?.(log.id);
+                              setConfirmDeleteLogId(null);
+                            }}
+                            className="min-h-[44px] px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-black cursor-pointer"
+                          >
+                            {t.common.delete}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="min-w-0 flex-1">
+                          <span className="font-bold text-neutral-800 truncate block">
+                            {log.label}
+                          </span>
+                          <span className="text-[10px] text-neutral-500 font-semibold flex items-center gap-1.5">
+                            <span>{log.period || 1}°T</span>
+                            <span>•</span>
+                            <span>
+                              {new Date(log.timestamp).toLocaleTimeString(
+                                locale === 'it' ? 'it-IT' : 'en-US',
+                                {
+                                  minute: '2-digit',
+                                  second: '2-digit',
+                                }
+                              )}
+                            </span>
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {onUpdateActionLogEntry && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteLogId(null);
+                                setEditingLogEntry(log);
+                              }}
+                              title={t.scout.editActionBtnTitle}
+                              aria-label={`${t.scout.editActionBtnTitle}: ${log.label}`}
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-neutral-100 hover:bg-blue-50 text-[#00008B] border border-neutral-200 cursor-pointer transition-colors"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                          )}
+                          {onDeleteActionLogEntry && (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteLogId(log.id)}
+                              title={t.scout.deleteActionBtnTitle}
+                              aria-label={`${t.scout.deleteActionBtnTitle}: ${log.label}`}
+                              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
           </div>
         </div>
       )}
@@ -1478,6 +1571,20 @@ export const ScoutLiveScreen: React.FC<ScoutLiveScreenProps> = ({
           );
         }}
       />
+
+      {/* Modale Modifica Singola Azione Registrata */}
+      {onUpdateActionLogEntry && (
+        <EditActionLogModal
+          isOpen={editingLogEntry !== null}
+          onClose={() => setEditingLogEntry(null)}
+          entry={editingLogEntry}
+          match={activeMatch}
+          players={effectivePlayers}
+          officials={matchOfficials}
+          numPeriods={numPeriods}
+          onSave={onUpdateActionLogEntry}
+        />
+      )}
     </div>
   );
 };

@@ -54,8 +54,224 @@ import { PrivacySecurityModal } from './components/PrivacySecurityModal';
 import { ClubInfoModal } from './components/ClubInfoModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ManualReportUpdatePayload } from './components/ManualReportEditModal';
+import { EditActionLogPayload } from './components/EditActionLogModal';
 import { AlertCircle, CheckCircle, Info } from 'lucide-react';
-import { useI18n } from './i18n';
+import { useI18n, Translations } from './i18n';
+
+function buildActionLogDetails(
+  actionType: ActionType,
+  currentMatch: HandballMatch,
+  targetPlayerStats: PlayerMatchStats | null,
+  officialLetter: OfficialLetter | undefined,
+  targetOfficial: OfficialSanctionStats | null,
+  t: Translations,
+  scoreHomeDelta: number = 0,
+  scoreGuestDelta: number = 0
+): {
+  label: string;
+  entryTeamSide: TeamSide | undefined;
+  finalHomeDelta: number;
+  finalGuestDelta: number;
+} {
+  let label = '';
+  if (officialLetter && targetOfficial) {
+    const offName = targetOfficial.name ? ` (${targetOfficial.name})` : '';
+    const offPrefix = `Dirigente ${officialLetter}${offName}`;
+    switch (actionType) {
+      case 'SANCTION_OFFICIAL_GIALLO':
+      case 'SANCTION_GIALLO':
+        label = `${offPrefix}: ${t.sanctions.yellowCardText}`;
+        break;
+      case 'SANCTION_OFFICIAL_DUE_MINUTI':
+      case 'SANCTION_DUE_MINUTI':
+        label = `${offPrefix}: ${t.sanctions.twoMinText}`;
+        break;
+      case 'SANCTION_OFFICIAL_ROSSO':
+      case 'SANCTION_ROSSO':
+        label = `${offPrefix}: ${t.sanctions.redCardText}`;
+        break;
+      case 'SANCTION_OFFICIAL_BLU':
+      case 'SANCTION_BLU':
+        label = `${offPrefix}: ${t.sanctions.blueCardText}`;
+        break;
+    }
+  } else if (targetPlayerStats) {
+    const pPrefix = `#${targetPlayerStats.playerNumber} ${targetPlayerStats.playerName}`;
+    switch (actionType) {
+      case 'GK_PARATA':
+        label = `${pPrefix}: ${t.scout.saveAction}`;
+        break;
+      case 'GK_GOL_SUBITO':
+        label = `${pPrefix}: ${t.scout.concededAction} (+1)`;
+        break;
+      case 'GK_7M_PARATO':
+        label = `${pPrefix}: ${t.scout.save7mAction}`;
+        break;
+      case 'GK_7M_SUBITO':
+        label = `${pPrefix}: ${t.scout.conceded7mAction} (+1)`;
+        break;
+      case 'GK_GOL':
+        label = `${pPrefix}: ${t.scout.gkGoalAction} (+1)`;
+        break;
+      case 'GK_ASSIST':
+        label = `${pPrefix}: ${t.scout.gkAssistAction}`;
+        break;
+      case 'FP_GOL':
+        label = `${pPrefix}: ${t.scout.goalAction} (+1)`;
+        break;
+      case 'FP_TIRO_FUORI':
+        label = `${pPrefix}: ${t.scout.missedAction}`;
+        break;
+      case 'FP_ASSIST':
+        label = `${pPrefix}: ${t.scout.assistAction}`;
+        break;
+      case 'FP_PASSAGGIO_PERSO':
+        label = `${pPrefix}: ${t.scout.lostPassAction}`;
+        break;
+      case 'FP_RICEZIONE_PERSA':
+        label = `${pPrefix}: ${t.scout.lostCatchAction}`;
+        break;
+      case 'FP_7M_GOL':
+        label = `${pPrefix}: ${t.scout.goal7mAction} (+1)`;
+        break;
+      case 'FP_7M_PERSO':
+        label = `${pPrefix}: ${t.scout.missed7mAction}`;
+        break;
+      case 'SANCTION_GIALLO':
+        label = `${pPrefix}: ${t.sanctions.yellowCardText}`;
+        break;
+      case 'SANCTION_DUE_MINUTI':
+        label = `${pPrefix}: ${t.sanctions.twoMinText}`;
+        break;
+      case 'SANCTION_ROSSO':
+        label = `${pPrefix}: ${t.sanctions.redCardText}`;
+        break;
+      case 'SANCTION_BLU':
+        label = `${pPrefix}: ${t.sanctions.blueCardText}`;
+        break;
+    }
+  } else if (actionType === 'OPPONENT_GOAL') {
+    const oppName = getOpponentTeamName(currentMatch) || t.common.guest;
+    label = `${oppName}: +1 ${t.scout.goals}`;
+  } else if (actionType === 'OPPONENT_GOAL_UNDO') {
+    const oppName = getOpponentTeamName(currentMatch) || t.common.guest;
+    label = `${oppName}: -1 ${t.scout.goals}`;
+  }
+
+  let entryTeamSide: TeamSide | undefined = undefined;
+  let finalHomeDelta = scoreHomeDelta;
+  let finalGuestDelta = scoreGuestDelta;
+
+  if (actionType === 'FP_GOL' || actionType === 'FP_7M_GOL' || actionType === 'GK_GOL') {
+    entryTeamSide = getOurSide(currentMatch);
+    const deltas = getScoreDeltas(currentMatch, 'OURS');
+    finalHomeDelta = deltas.home;
+    finalGuestDelta = deltas.guest;
+  } else if (
+    actionType === 'OPPONENT_GOAL' ||
+    actionType === 'GK_GOL_SUBITO' ||
+    actionType === 'GK_7M_SUBITO'
+  ) {
+    entryTeamSide = getOpponentSide(currentMatch);
+    const deltas = getScoreDeltas(currentMatch, 'OPPONENT');
+    finalHomeDelta = deltas.home;
+    finalGuestDelta = deltas.guest;
+  } else if (actionType === 'OPPONENT_GOAL_UNDO') {
+    entryTeamSide = getOpponentSide(currentMatch);
+    const deltas = getScoreDeltas(currentMatch, 'OPPONENT');
+    finalHomeDelta = -deltas.home;
+    finalGuestDelta = -deltas.guest;
+  }
+
+  return { label, entryTeamSide, finalHomeDelta, finalGuestDelta };
+}
+
+function applyEntryDeltaToCounters(
+  nextStats: Record<string, PlayerMatchStats>,
+  nextOfficials: Record<OfficialLetter, OfficialSanctionStats>,
+  entry: Pick<ActionLogEntry, 'actionType' | 'playerId' | 'officialLetter'>,
+  delta: 1 | -1,
+  fallbackPlayerStats?: PlayerMatchStats | null
+) {
+  if (entry.officialLetter) {
+    const off = {
+      ...nextOfficials[entry.officialLetter],
+      sanctions: { ...nextOfficials[entry.officialLetter].sanctions },
+    };
+    if (entry.actionType === 'SANCTION_OFFICIAL_GIALLO' || entry.actionType === 'SANCTION_GIALLO') {
+      off.sanctions.giallo = Math.max(0, off.sanctions.giallo + delta);
+    } else if (entry.actionType === 'SANCTION_OFFICIAL_DUE_MINUTI' || entry.actionType === 'SANCTION_DUE_MINUTI') {
+      off.sanctions.dueMinuti = Math.max(0, off.sanctions.dueMinuti + delta);
+    } else if (entry.actionType === 'SANCTION_OFFICIAL_ROSSO' || entry.actionType === 'SANCTION_ROSSO') {
+      off.sanctions.rosso = Math.max(0, off.sanctions.rosso + delta);
+    } else if (entry.actionType === 'SANCTION_OFFICIAL_BLU' || entry.actionType === 'SANCTION_BLU') {
+      off.sanctions.blu = Math.max(0, off.sanctions.blu + delta);
+    }
+    nextOfficials[entry.officialLetter] = off;
+  }
+
+  if (entry.playerId) {
+    const baseStats = nextStats[entry.playerId] || (delta === 1 ? fallbackPlayerStats : null);
+    if (!baseStats) return;
+
+    const pStats = JSON.parse(JSON.stringify(baseStats)) as PlayerMatchStats;
+    switch (entry.actionType) {
+      case 'GK_PARATA':
+        pStats.goalkeeper.parate = Math.max(0, pStats.goalkeeper.parate + delta);
+        break;
+      case 'GK_GOL_SUBITO':
+        pStats.goalkeeper.golSubiti = Math.max(0, pStats.goalkeeper.golSubiti + delta);
+        break;
+      case 'GK_7M_PARATO':
+        pStats.goalkeeper.rigoriParati = Math.max(0, pStats.goalkeeper.rigoriParati + delta);
+        break;
+      case 'GK_7M_SUBITO':
+        pStats.goalkeeper.rigoriSubiti = Math.max(0, pStats.goalkeeper.rigoriSubiti + delta);
+        break;
+      case 'GK_GOL':
+        pStats.goalkeeper.gol = Math.max(0, (pStats.goalkeeper.gol || 0) + delta);
+        break;
+      case 'GK_ASSIST':
+        pStats.goalkeeper.assist = Math.max(0, (pStats.goalkeeper.assist || 0) + delta);
+        break;
+      case 'FP_GOL':
+        pStats.field.gol = Math.max(0, pStats.field.gol + delta);
+        break;
+      case 'FP_TIRO_FUORI':
+        pStats.field.tiriFuori = Math.max(0, pStats.field.tiriFuori + delta);
+        break;
+      case 'FP_ASSIST':
+        pStats.field.assist = Math.max(0, pStats.field.assist + delta);
+        break;
+      case 'FP_PASSAGGIO_PERSO':
+        pStats.field.passaggiPersi = Math.max(0, pStats.field.passaggiPersi + delta);
+        break;
+      case 'FP_RICEZIONE_PERSA':
+        pStats.field.passaggiPersiRicezione = Math.max(0, pStats.field.passaggiPersiRicezione + delta);
+        break;
+      case 'FP_7M_GOL':
+        pStats.field.rigoriGol = Math.max(0, pStats.field.rigoriGol + delta);
+        break;
+      case 'FP_7M_PERSO':
+        pStats.field.rigoriPersi = Math.max(0, pStats.field.rigoriPersi + delta);
+        break;
+      case 'SANCTION_GIALLO':
+        pStats.sanctions.giallo = Math.max(0, pStats.sanctions.giallo + delta);
+        break;
+      case 'SANCTION_DUE_MINUTI':
+        pStats.sanctions.dueMinuti = Math.max(0, pStats.sanctions.dueMinuti + delta);
+        break;
+      case 'SANCTION_ROSSO':
+        pStats.sanctions.rosso = Math.max(0, pStats.sanctions.rosso + delta);
+        break;
+      case 'SANCTION_BLU':
+        pStats.sanctions.blu = Math.max(0, pStats.sanctions.blu + delta);
+        break;
+    }
+
+    nextStats[entry.playerId] = pStats;
+  }
+}
 
 export default function App() {
   const { t } = useI18n();
@@ -447,79 +663,7 @@ export default function App() {
       const categoryForMatch = prev.categories.find((c) => c.id === currentMatch.categoryId);
       const nextOfficials = getMatchOfficials(currentMatch, categoryForMatch);
 
-      if (lastEntry.officialLetter) {
-        const off = { ...nextOfficials[lastEntry.officialLetter], sanctions: { ...nextOfficials[lastEntry.officialLetter].sanctions } };
-        if (lastEntry.actionType === 'SANCTION_OFFICIAL_GIALLO' || lastEntry.actionType === 'SANCTION_GIALLO') {
-          off.sanctions.giallo = Math.max(0, off.sanctions.giallo - 1);
-        } else if (lastEntry.actionType === 'SANCTION_OFFICIAL_DUE_MINUTI' || lastEntry.actionType === 'SANCTION_DUE_MINUTI') {
-          off.sanctions.dueMinuti = Math.max(0, off.sanctions.dueMinuti - 1);
-        } else if (lastEntry.actionType === 'SANCTION_OFFICIAL_ROSSO' || lastEntry.actionType === 'SANCTION_ROSSO') {
-          off.sanctions.rosso = Math.max(0, off.sanctions.rosso - 1);
-        } else if (lastEntry.actionType === 'SANCTION_OFFICIAL_BLU' || lastEntry.actionType === 'SANCTION_BLU') {
-          off.sanctions.blu = Math.max(0, off.sanctions.blu - 1);
-        }
-        nextOfficials[lastEntry.officialLetter] = off;
-      }
-
-      if (lastEntry.playerId && nextStats[lastEntry.playerId]) {
-        const pStats = JSON.parse(JSON.stringify(nextStats[lastEntry.playerId])) as PlayerMatchStats;
-
-        switch (lastEntry.actionType) {
-          case 'GK_PARATA':
-            pStats.goalkeeper.parate = Math.max(0, pStats.goalkeeper.parate - 1);
-            break;
-          case 'GK_GOL_SUBITO':
-            pStats.goalkeeper.golSubiti = Math.max(0, pStats.goalkeeper.golSubiti - 1);
-            break;
-          case 'GK_7M_PARATO':
-            pStats.goalkeeper.rigoriParati = Math.max(0, pStats.goalkeeper.rigoriParati - 1);
-            break;
-          case 'GK_7M_SUBITO':
-            pStats.goalkeeper.rigoriSubiti = Math.max(0, pStats.goalkeeper.rigoriSubiti - 1);
-            break;
-          case 'GK_GOL':
-            pStats.goalkeeper.gol = Math.max(0, (pStats.goalkeeper.gol || 0) - 1);
-            break;
-          case 'GK_ASSIST':
-            pStats.goalkeeper.assist = Math.max(0, (pStats.goalkeeper.assist || 0) - 1);
-            break;
-          case 'FP_GOL':
-            pStats.field.gol = Math.max(0, pStats.field.gol - 1);
-            break;
-          case 'FP_TIRO_FUORI':
-            pStats.field.tiriFuori = Math.max(0, pStats.field.tiriFuori - 1);
-            break;
-          case 'FP_ASSIST':
-            pStats.field.assist = Math.max(0, pStats.field.assist - 1);
-            break;
-          case 'FP_PASSAGGIO_PERSO':
-            pStats.field.passaggiPersi = Math.max(0, pStats.field.passaggiPersi - 1);
-            break;
-          case 'FP_RICEZIONE_PERSA':
-            pStats.field.passaggiPersiRicezione = Math.max(0, pStats.field.passaggiPersiRicezione - 1);
-            break;
-          case 'FP_7M_GOL':
-            pStats.field.rigoriGol = Math.max(0, pStats.field.rigoriGol - 1);
-            break;
-          case 'FP_7M_PERSO':
-            pStats.field.rigoriPersi = Math.max(0, pStats.field.rigoriPersi - 1);
-            break;
-          case 'SANCTION_GIALLO':
-            pStats.sanctions.giallo = Math.max(0, pStats.sanctions.giallo - 1);
-            break;
-          case 'SANCTION_DUE_MINUTI':
-            pStats.sanctions.dueMinuti = Math.max(0, pStats.sanctions.dueMinuti - 1);
-            break;
-          case 'SANCTION_ROSSO':
-            pStats.sanctions.rosso = Math.max(0, pStats.sanctions.rosso - 1);
-            break;
-          case 'SANCTION_BLU':
-            pStats.sanctions.blu = Math.max(0, pStats.sanctions.blu - 1);
-            break;
-        }
-
-        nextStats[lastEntry.playerId] = pStats;
-      }
+      applyEntryDeltaToCounters(nextStats, nextOfficials, lastEntry, -1);
 
       let nextManualScoreOverride = currentMatch.manualScoreOverride;
       if (nextManualScoreOverride && (lastEntry.scoreChangeHome || lastEntry.scoreChangeGuest)) {
@@ -565,6 +709,223 @@ export default function App() {
 
     showToast('info', t.scout.undoSuccessToast);
   }, [showToast, t.scout.undoSuccessToast, updateDatabase]);
+
+  const handleDeleteActionLogEntry = useCallback(
+    (entryId: string) => {
+      updateDatabase((prev) => {
+        const matchIndex = prev.matches.findIndex(
+          (m) => m.id === (prev.activeMatchId || prev.matches[0]?.id)
+        );
+        if (matchIndex === -1) return prev;
+
+        const currentMatch = prev.matches[matchIndex];
+        const log = [...(currentMatch.actionLog || [])];
+        const entryIndex = log.findIndex((e) => e.id === entryId);
+        if (entryIndex === -1) return prev;
+
+        const [removedEntry] = log.splice(entryIndex, 1);
+        const nextStats = { ...currentMatch.stats };
+        const categoryForMatch = prev.categories.find((c) => c.id === currentMatch.categoryId);
+        const nextOfficials = getMatchOfficials(currentMatch, categoryForMatch);
+
+        applyEntryDeltaToCounters(nextStats, nextOfficials, removedEntry, -1);
+
+        let nextManualScoreOverride = currentMatch.manualScoreOverride;
+        if (nextManualScoreOverride && (removedEntry.scoreChangeHome || removedEntry.scoreChangeGuest)) {
+          nextManualScoreOverride = {
+            home: Math.max(0, nextManualScoreOverride.home - (removedEntry.scoreChangeHome || 0)),
+            guest: Math.max(0, nextManualScoreOverride.guest - (removedEntry.scoreChangeGuest || 0)),
+          };
+        }
+
+        let nextManualPeriodScores = currentMatch.manualPeriodScores;
+        const entryP = (removedEntry.period || 1) as 1 | 2 | 3;
+        if (nextManualPeriodScores?.[entryP] && (removedEntry.scoreChangeHome || removedEntry.scoreChangeGuest)) {
+          nextManualPeriodScores = {
+            ...nextManualPeriodScores,
+            [entryP]: {
+              home: Math.max(0, nextManualPeriodScores[entryP]!.home - (removedEntry.scoreChangeHome || 0)),
+              guest: Math.max(0, nextManualPeriodScores[entryP]!.guest - (removedEntry.scoreChangeGuest || 0)),
+            },
+          };
+        }
+
+        const matchToScore: HandballMatch = {
+          ...currentMatch,
+          stats: nextStats,
+          officials: nextOfficials,
+          actionLog: log,
+          ...(nextManualScoreOverride ? { manualScoreOverride: nextManualScoreOverride } : {}),
+          ...(nextManualPeriodScores ? { manualPeriodScores: nextManualPeriodScores } : {}),
+          updatedAt: Date.now(),
+        };
+
+        const newScores = calculateScoreFromMatch(matchToScore);
+        const nextMatches = [...prev.matches];
+        nextMatches[matchIndex] = {
+          ...matchToScore,
+          scoreHome: newScores.home,
+          scoreGuest: newScores.guest,
+        };
+
+        return { ...prev, matches: nextMatches };
+      });
+
+      showToast('info', t.scout.deleteActionSuccessToast);
+    },
+    [showToast, t.scout.deleteActionSuccessToast, updateDatabase]
+  );
+
+  const handleUpdateActionLogEntry = useCallback(
+    (entryId: string, updates: EditActionLogPayload) => {
+      const playerObj = updates.playerId
+        ? database.players.find((p) => p.id === updates.playerId)
+        : undefined;
+      const targetCheck = updates.playerId
+        ? playerObj?.role
+        : updates.officialLetter
+        ? updates.officialLetter
+        : undefined;
+      if (!isTargetAllowed(updates.actionType, targetCheck)) {
+        showToast('warning', t.backup.targetNotAllowedWarning);
+        return;
+      }
+
+      updateDatabase((prev) => {
+        const matchIndex = prev.matches.findIndex(
+          (m) => m.id === (prev.activeMatchId || prev.matches[0]?.id)
+        );
+        if (matchIndex === -1) return prev;
+
+        const currentMatch = prev.matches[matchIndex];
+        const log = [...(currentMatch.actionLog || [])];
+        const entryIndex = log.findIndex((e) => e.id === entryId);
+        if (entryIndex === -1) return prev;
+
+        const oldEntry = log[entryIndex];
+        const nextStats = { ...currentMatch.stats };
+        const categoryForMatch = prev.categories.find((c) => c.id === currentMatch.categoryId);
+        const nextOfficials = getMatchOfficials(currentMatch, categoryForMatch);
+
+        // 1. Annulla effetto della voce precedente
+        applyEntryDeltaToCounters(nextStats, nextOfficials, oldEntry, -1);
+
+        let nextManualScoreOverride = currentMatch.manualScoreOverride;
+        if (nextManualScoreOverride && (oldEntry.scoreChangeHome || oldEntry.scoreChangeGuest)) {
+          nextManualScoreOverride = {
+            home: Math.max(0, nextManualScoreOverride.home - (oldEntry.scoreChangeHome || 0)),
+            guest: Math.max(0, nextManualScoreOverride.guest - (oldEntry.scoreChangeGuest || 0)),
+          };
+        }
+
+        let nextManualPeriodScores = currentMatch.manualPeriodScores;
+        const oldP = (oldEntry.period || 1) as 1 | 2 | 3;
+        if (nextManualPeriodScores?.[oldP] && (oldEntry.scoreChangeHome || oldEntry.scoreChangeGuest)) {
+          nextManualPeriodScores = {
+            ...nextManualPeriodScores,
+            [oldP]: {
+              home: Math.max(0, nextManualPeriodScores[oldP]!.home - (oldEntry.scoreChangeHome || 0)),
+              guest: Math.max(0, nextManualPeriodScores[oldP]!.guest - (oldEntry.scoreChangeGuest || 0)),
+            },
+          };
+        }
+
+        // 2. Costruisci e applica la voce aggiornata
+        const newPlayer = updates.playerId
+          ? prev.players.find((p) => p.id === updates.playerId)
+          : undefined;
+        const targetPlayerStats = updates.playerId
+          ? nextStats[updates.playerId] ||
+            createEmptyPlayerStats(
+              updates.playerId,
+              newPlayer?.role || 'GIOCATORE',
+              newPlayer?.name || t.archive.colAthlete,
+              newPlayer?.number || 0
+            )
+          : null;
+        const targetOfficial = updates.officialLetter
+          ? nextOfficials[updates.officialLetter]
+          : null;
+
+        const details = buildActionLogDetails(
+          updates.actionType,
+          currentMatch,
+          targetPlayerStats,
+          updates.officialLetter,
+          targetOfficial,
+          t
+        );
+
+        const updatedEntry: ActionLogEntry = {
+          id: oldEntry.id,
+          timestamp: oldEntry.timestamp,
+          actionType: updates.actionType,
+          label: details.label,
+          playerId: updates.playerId,
+          playerName: targetPlayerStats?.playerName,
+          playerNumber: targetPlayerStats?.playerNumber,
+          role: targetPlayerStats?.role,
+          officialLetter: updates.officialLetter,
+          officialName: targetOfficial?.name,
+          scoreChangeHome: details.finalHomeDelta,
+          scoreChangeGuest: details.finalGuestDelta,
+          teamSide: details.entryTeamSide,
+          period: updates.period,
+        };
+
+        applyEntryDeltaToCounters(
+          nextStats,
+          nextOfficials,
+          updatedEntry,
+          1,
+          targetPlayerStats
+        );
+
+        if (nextManualScoreOverride && (details.finalHomeDelta !== 0 || details.finalGuestDelta !== 0)) {
+          nextManualScoreOverride = {
+            home: Math.max(0, nextManualScoreOverride.home + details.finalHomeDelta),
+            guest: Math.max(0, nextManualScoreOverride.guest + details.finalGuestDelta),
+          };
+        }
+
+        const newP = updates.period;
+        if (nextManualPeriodScores?.[newP] && (details.finalHomeDelta !== 0 || details.finalGuestDelta !== 0)) {
+          nextManualPeriodScores = {
+            ...nextManualPeriodScores,
+            [newP]: {
+              home: Math.max(0, nextManualPeriodScores[newP]!.home + details.finalHomeDelta),
+              guest: Math.max(0, nextManualPeriodScores[newP]!.guest + details.finalGuestDelta),
+            },
+          };
+        }
+
+        log[entryIndex] = updatedEntry;
+
+        const matchToScore: HandballMatch = {
+          ...currentMatch,
+          stats: nextStats,
+          officials: nextOfficials,
+          actionLog: log,
+          ...(nextManualScoreOverride ? { manualScoreOverride: nextManualScoreOverride } : {}),
+          ...(nextManualPeriodScores ? { manualPeriodScores: nextManualPeriodScores } : {}),
+          updatedAt: Date.now(),
+        };
+
+        const newScores = calculateScoreFromMatch(matchToScore);
+        const nextMatches = [...prev.matches];
+        nextMatches[matchIndex] = {
+          ...matchToScore,
+          scoreHome: newScores.home,
+          scoreGuest: newScores.guest,
+        };
+
+        return { ...prev, matches: nextMatches };
+      });
+
+      showToast('success', t.scout.editActionSuccessToast);
+    },
+    [database.players, showToast, t, updateDatabase]
+  );
 
   const handleSetCurrentPeriod = useCallback(
     (period: 1 | 2 | 3) => {
@@ -1206,6 +1567,8 @@ export default function App() {
             clubInfo={database.clubInfo}
             onRecordAction={handleRecordAction}
             onUndoLastAction={handleUndoLastAction}
+            onDeleteActionLogEntry={handleDeleteActionLogEntry}
+            onUpdateActionLogEntry={handleUpdateActionLogEntry}
             onSetCurrentPeriod={handleSetCurrentPeriod}
             onResetPeriodScore={handleResetPeriodScore}
             onToggleMatchMode={handleToggleMatchMode}
